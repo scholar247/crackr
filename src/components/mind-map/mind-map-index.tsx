@@ -10,6 +10,8 @@ export interface IndexSubject {
   id: string;
   name: string;
   href: string;
+  /** The subject's hub page (all chapters, practice, papers). */
+  hubHref?: string;
   totalChapters: number;
   chapters: { id: string; name: string; href: string; topicCount: number; intro: string | null }[];
 }
@@ -53,8 +55,13 @@ export function MindMapIndex({ subjects, classLabel, analyticsExam }: { subjects
                     {classLabel} {s.name} mind maps
                   </Link>
                 </h2>
-                <span className="text-xs text-muted-foreground">
+                <span className="flex items-center gap-3 text-xs text-muted-foreground">
                   {s.chapters.length} of {s.totalChapters} chapters available
+                  {s.hubHref && (
+                    <Link href={s.hubHref} className="font-semibold text-primary hover:underline">
+                      All {s.name} chapters →
+                    </Link>
+                  )}
                 </span>
               </div>
               <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

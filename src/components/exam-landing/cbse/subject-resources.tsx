@@ -46,7 +46,11 @@ export function SubjectResources({ board, subjects, examPracticeHref }: { board:
                     <SubjectIcon subjectKey={s.key} className="h-5 w-5" />
                   </span>
                   <div className="relative">
-                    <h3 className="text-lg leading-tight font-bold">{s.name}</h3>
+                    <h3 className="text-lg leading-tight font-bold">
+                      <Link href={s.hubHref} className="hover:underline">
+                        {s.name}
+                      </Link>
+                    </h3>
                     <p className="text-xs text-white/85">
                       {s.chapters.length} chapters{s.mindMapCount > 0 ? ` · ${s.mindMapCount} mind maps` : ''}
                     </p>
@@ -58,8 +62,8 @@ export function SubjectResources({ board, subjects, examPracticeHref }: { board:
                     {chapters.map((ch) => (
                       <li key={ch.id}>
                         <Link
-                          href={ch.mindMapHref ? `${ch.mindMapHref}#mind-map` : ch.practiceHref}
-                          title={ch.mindMapHref ? `${ch.name} mind map` : `${ch.name} practice`}
+                          href={ch.hubHref}
+                          title={`${ch.name}: topics${ch.mindMapHref ? ', mind map' : ''} and practice`}
                           className={`inline-flex max-w-[15rem] items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition hover:brightness-110 ${tone.soft}`}
                         >
                           {ch.mindMapHref && <Network className="h-3 w-3 shrink-0" aria-hidden />}
@@ -80,7 +84,7 @@ export function SubjectResources({ board, subjects, examPracticeHref }: { board:
                     </li>
                   ))}
                 </ul>
-                <Link href={`${cbsePath(slug, 'syllabus')}#syllabus-${s.slug}`} className="flex items-center justify-between border-t border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/5">
+                <Link href={s.hubHref} className="flex items-center justify-between border-t border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/5">
                   All {s.name} chapters <ArrowRight className="h-4 w-4" />
                 </Link>
               </article>

@@ -7,7 +7,9 @@ import { samplePaperRepository } from '@/server/repositories/sample-paper.reposi
 import { samplePapersPath } from '@/lib/sample-papers';
 import { notificationRepository } from '@/server/repositories/notification.repository';
 import { mindMapRepository } from '@/server/repositories/mind-map.repository';
-import { mindMapSitemapPaths } from '@/lib/mind-maps';
+import { MIND_MAP_EXAM_SLUGS, mindMapSitemapPaths } from '@/lib/mind-maps';
+import { cbseHubSitemapPaths } from '@/lib/cbse-hubs';
+import { questionRepository } from '@/server/repositories/question.repository';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -33,6 +35,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'monthly' as const,
     priority: e.level === 'chapter' ? 0.6 : 0.7,
   }));
+
+  // CBSE subject and chapter hubs (/exams/<exam>/<subject>[/<chapter>]); thin chapters are left
+  // out by the same rule that marks their pages noindex.
+  const cbseExams = exams.filter(({ exam }) => (MIND_MAP_EXAM_SLUGS as readonly string[]).includes(exam.slug));
+  const articleCounts = cbseExams.length ? await articleRepository.countPublishedByNode() : new Map<string, number>();
+  const mapChapterIds = new Set(mindMaps.map((m) => m.chapterNodeId));
+  const hubEntries: MetadataRoute.Sitemap = (
+    await Promise.all(
+      cbseExams.map(async ({ exam }) => {
+        const syllabus = syllabusByExam.get(exam.slug) ?? (await taxonomyRepository.getSyllabusTree(exam.id));
+        const ids: string[] = [];
+        const walk = (n: { id: string; children: { id: string; children: unknown[] }[] }) => {
+          ids.push(n.id);
+          for (const c of n.children) walk(c as typeof n);
+        };
+        syllabus.forEach(walk);
+        const questionCounts = await questionRepository.countPublishedByNodes(ids, exam.id);
+        return cbseHubSitemapPaths(exam.slug, syllabus, { mindMapChapterIds: mapChapterIds, questionCounts, articleCounts }).map((e) => ({
+          url: `${BASE_URL}${e.path}`,
+          changeFrequency: 'weekly' as const,
+          priority: e.level === 'subject' ? 0.8 : 0.7,
+        }));
+      }),
+    )
+  ).flat();
 
   const articleEntries: MetadataRoute.Sitemap = articles.map((article) => ({
     url: `${BASE_URL}/blogs/${article.slug}`,
@@ -97,6 +124,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...examEntries,
     ...examSubpageEntries,
     ...samplePaperEntries,
+    ...hubEntries,
     ...mindMapEntries,
     ...articleEntries,
   ];

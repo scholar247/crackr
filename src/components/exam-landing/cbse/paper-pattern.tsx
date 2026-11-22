@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Info } from 'lucide-react';
 import type { LandingSubject } from '@/server/services/exam-landing/cbse';
 import type { CbseBoard } from '@/content/exams/cbse/types';
@@ -36,6 +37,16 @@ export function SubjectPatterns({ board, subjects }: { board: CbseBoard; subject
             <span className="text-body-sm text-muted-foreground">
               {pattern.theoryMarks} theory + {pattern.internalMarks} {pattern.internalLabel} · {pattern.durationHours} hrs
             </span>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2 text-xs">
+            <Link href={subject.hubHref} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">
+              {subject.chapters.length} {subject.name} chapters →
+            </Link>
+            {subject.mindMapCount > 0 && (
+              <Link href={subject.mindMapsHref} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 font-medium text-muted-foreground hover:text-primary">
+                Mind maps
+              </Link>
+            )}
           </div>
 
           {/* Proportional bar: each section's share of the theory paper. */}

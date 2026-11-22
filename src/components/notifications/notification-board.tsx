@@ -22,7 +22,7 @@ export interface BoardNotice {
   body: ReactNode;
 }
 
-/** Fired by the ticker (or anything else) to open a notice on the board. */
+/** Fired by any component (e.g. a "read notice" link) to open a notice on the board. */
 export const OPEN_NOTICE_EVENT = 'open-notice';
 
 const SEEN_KEY = 'seen-notices';
@@ -124,7 +124,7 @@ export function NotificationBoard({ notices, title, emptyText }: { notices: Boar
     [notices],
   );
 
-  // Deep links: #notice-{slug} on load or later, and open requests from the ticker.
+  // Deep links: #notice-{slug} on load or later, and open requests from other components.
   useEffect(() => {
     const fromHash = () => {
       const hash = decodeURIComponent(window.location.hash.slice(1));

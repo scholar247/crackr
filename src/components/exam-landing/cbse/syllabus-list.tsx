@@ -100,7 +100,9 @@ export function SyllabusList({ subjects, classLabel, examPracticeHref }: { subje
               </span>
               <div>
                 <h2 id={`syllabus-${subject.slug}-heading`} className="text-headline-md text-foreground">
-                  {classLabel} {subject.name} syllabus
+                  <Link href={subject.hubHref} className="hover:text-primary">
+                    {classLabel} {subject.name} syllabus
+                  </Link>
                 </h2>
                 <p className="text-body-sm mt-0.5 text-muted-foreground">
                   {count(subject.chapters.length, 'chapter')} ·{' '}
@@ -143,7 +145,11 @@ export function SyllabusList({ subjects, classLabel, examPracticeHref }: { subje
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-foreground">{chapter.name}</h3>
+                    <h3 className="font-semibold text-foreground">
+                      <Link href={chapter.hubHref} className="hover:text-primary hover:underline">
+                        {chapter.name}
+                      </Link>
+                    </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {chapter.topics.length > 0 && `${count(chapter.topics.length, 'topic')}`}
                       {chapter.topicNames.length > chapter.topics.length && ` · ${count(chapter.topicNames.length - chapter.topics.length, 'subtopic')}`}

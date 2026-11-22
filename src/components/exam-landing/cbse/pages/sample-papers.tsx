@@ -4,6 +4,10 @@ import type { ExamSubpage } from '@/components/exam-landing/registry';
 import type { Crumb } from '@/components/exam-landing/shared/breadcrumbs';
 import { ExamPageShell, SECTION_HEADING, type NextStep } from '@/components/exam-landing/shared/exam-page-shell';
 import { MobileDock } from '../mobile-dock';
+import Link from 'next/link';
+import { ArrowRight, Layers, Network, Target } from 'lucide-react';
+import { getCbseHubData, type LandingSubject } from '@/server/services/exam-landing/cbse';
+import { subjectSegment } from '@/lib/mind-maps';
 import { JsonLd } from '@/components/exam-landing/shared/json-ld';
 import { SamplePaperStepper, samplePaperSteps } from '@/components/sample-papers/sample-paper-stepper';
 import { YearGrid, summariseYears } from '@/components/sample-papers/year-grid';
@@ -141,7 +145,17 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
 
 // ── Step 2: subjects for one session ───────────────────────────────────────────
 
-function YearPage({ board, data, year }: { board: CbseBoard; data: Data; year: number }) {
+/** The syllabus subject a paper belongs to ("mathematics-standard" → Mathematics). */
+function syllabusSubjectFor(subjects: LandingSubject[], paperSubjectSlug: string) {
+  return (
+    subjects.find((s) => {
+      const seg = subjectSegment(s.slug);
+      return paperSubjectSlug === seg || paperSubjectSlug.startsWith(`${seg}-`);
+    }) ?? null
+  );
+}
+
+function YearPage({ board, data, year, subjects }: { board: CbseBoard; data: Data; year: number; subjects: LandingSubject[] }) {
   const slug = board.examSlug;
   const { config, years } = data;
   const papers = data.papers.filter((p) => p.year === year);
@@ -188,6 +202,35 @@ function YearPage({ board, data, year }: { board: CbseBoard; data: Data; year: n
         </div>
       </section>
 
+      {(() => {
+        const study = [...new Map(papers.map((p) => syllabusSubjectFor(subjects, p.subjectSlug)).filter((s): s is LandingSubject => !!s).map((s) => [s.id, s])).values()];
+        if (study.length === 0) return null;
+        return (
+          <section aria-labelledby="study-heading">
+            <h2 id="study-heading" className={SECTION_HEADING}>
+              Revise before you solve
+            </h2>
+            <p className="text-body-md mt-1.5 text-muted-foreground">Every subject&apos;s chapters, mind maps and MCQs — one click from here.</p>
+            <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {study.map((s) => (
+                <li key={s.id} className="min-w-0">
+                  <Link href={s.hubHref} className="group flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-foreground group-hover:text-primary">{s.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {s.chapters.length} chapters{s.mindMapCount ? ` · ${s.mindMapCount} mind maps` : ''}
+                        {s.questionCount ? ` · ${s.questionCount} MCQs` : ''}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+
       <JsonLd data={collectionJsonLd(samplePapersPath(slug, year), title, `Official ${config.label} sample papers for ${period}`, slug, config, papers)} />
     </Shell>
   );
@@ -195,7 +238,7 @@ function YearPage({ board, data, year }: { board: CbseBoard; data: Data; year: n
 
 // ── Step 3: the paper ──────────────────────────────────────────────────────────
 
-function PaperPage({ board, data, paper }: { board: CbseBoard; data: Data; paper: Data['papers'][number] }) {
+function PaperPage({ board, data, paper, subject }: { board: CbseBoard; data: Data; paper: Data['papers'][number]; subject: LandingSubject | null }) {
   const slug = board.examSlug;
   const { config, papers } = data;
   const period = periodLabel(config, paper.year);
@@ -238,6 +281,7 @@ function PaperPage({ board, data, paper }: { board: CbseBoard; data: Data; paper
         })),
         { label: `All ${period} sample papers`, description: `Every ${config.label} subject for ${period}`, href: samplePapersPath(slug, paper.year) },
         { label: `All ${config.label} sample papers`, description: 'Every subject across all sessions', href: samplePapersPath(slug) },
+        ...(subject ? [{ key: 'syllabus', label: `${board.shortLabel} ${subject.name} chapters`, description: 'Topics, mind maps, MCQs and notes for every chapter', href: subject.hubHref }] : []),
         cbseSteps(board).practice,
       ]}
     >
@@ -276,6 +320,41 @@ function PaperPage({ board, data, paper }: { board: CbseBoard; data: Data; paper
           <li>List the chapters where you lost marks, revise them, then practise those chapters before the next paper.</li>
         </ol>
       </section>
+
+      {subject && (
+        <section aria-labelledby="revise-heading">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="revise-heading" className={SECTION_HEADING}>
+                Revise {subject.name} chapter by chapter
+              </h2>
+              <p className="text-body-md mt-1.5 text-muted-foreground">Lost marks on a question? Open its chapter for the topics, key points, mind map and MCQs.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={subject.hubHref} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+                <Layers className="h-4 w-4" /> {subject.name} guide
+              </Link>
+              {subject.questionCount > 0 && (
+                <Link href={subject.practiceHref} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold hover:border-primary/40">
+                  <Target className="h-4 w-4" /> {subject.questionCount} MCQs
+                </Link>
+              )}
+            </div>
+          </div>
+          <ol className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {subject.chapters.map((ch, i) => (
+              <li key={ch.id} className="min-w-0">
+                <Link href={ch.hubHref} className="group flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 transition hover:border-primary/30 hover:shadow-sm">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-primary">{ch.name}</span>
+                  {ch.mindMapHref && <Network className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="Has a mind map" />}
+                  {ch.questionCount > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{ch.questionCount} Qs</span>}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {sameYear.length > 0 && (
         <section aria-labelledby="more-heading">
@@ -331,8 +410,10 @@ export function samplePaperSubpage(board: CbseBoard, rest: string[]): ExamSubpag
       if (!r) notFound();
       if (typeof r === 'string') redirect(r);
       if (r.kind === 'hub') return <HubPage board={board} data={r.data} />;
-      if (r.kind === 'year') return <YearPage board={board} data={r.data} year={r.year} />;
-      return <PaperPage board={board} data={r.data} paper={r.paper} />;
+      // Syllabus subjects, for "revise this subject" links (cached per request).
+      const { subjects } = await getCbseHubData(exam, board);
+      if (r.kind === 'year') return <YearPage board={board} data={r.data} year={r.year} subjects={subjects} />;
+      return <PaperPage board={board} data={r.data} paper={r.paper} subject={syllabusSubjectFor(subjects, r.paper.subjectSlug)} />;
     },
   };
 }

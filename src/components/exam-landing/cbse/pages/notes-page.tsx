@@ -34,17 +34,26 @@ export function CbseNotesPage({ data }: { data: CbseLandingData }) {
                   <h3 className="flex items-center gap-2 font-semibold text-foreground">
                     <SubjectIcon subjectKey={s.key} className="text-secondary" /> {c} {s.name} notes
                   </h3>
-                  <Link href={s.notesHref} className="text-sm font-medium text-primary hover:underline">
-                    All {s.articleCount}
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Link href={s.hubHref} className="text-xs font-medium text-muted-foreground hover:text-primary">
+                      Subject guide
+                    </Link>
+                    <Link href={s.notesHref} className="text-sm font-medium text-primary hover:underline">
+                      All {s.articleCount}
+                    </Link>
+                  </div>
                 </div>
                 <ul className="mt-3 space-y-1">
                   {s.chapters
                     .filter((ch) => ch.articleCount > 0)
                     .map((ch) => (
-                      <li key={ch.id}>
-                        <Link href={ch.notesHref} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:bg-primary/5 hover:text-primary">
-                          <PenLine className="h-3.5 w-3.5" aria-hidden /> {ch.name} notes
+                      <li key={ch.id} className="flex items-center justify-between gap-2">
+                        <Link href={ch.notesHref} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:bg-primary/5 hover:text-primary">
+                          <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span className="truncate">{ch.name} notes</span>
+                          <span className="ml-auto shrink-0 text-xs tabular-nums opacity-70">{ch.articleCount}</span>
+                        </Link>
+                        <Link href={ch.hubHref} className="shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-primary" aria-label={`${ch.name} chapter guide`}>
+                          Guide
                         </Link>
                       </li>
                     ))}

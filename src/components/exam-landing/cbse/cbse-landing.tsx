@@ -6,7 +6,6 @@ import { LandingSection, SectionHeader } from '@/components/exam-landing/shared/
 import type { CbseLandingData } from '@/server/services/exam-landing/cbse';
 import { currentPhase } from '@/content/exams/cbse/types';
 import { NotificationBoard, type BoardNotice } from '@/components/notifications/notification-board';
-import { NotificationTicker } from '@/components/notifications/notification-ticker';
 import { NotificationContent } from '@/components/notifications/notification-content';
 import { CbseHero } from './hero';
 import { CbseNav } from './page-shell';
@@ -22,7 +21,7 @@ import { cbsePath, cbseSteps } from './paths';
 import { absoluteUrl, collectionPageJsonLd } from './seo';
 
 // The exam home: a hub that answers "where do I start?" and deep-links into each tool.
-// Order: what's new (ticker + notification board, read in full here) and a countdown →
+// Order: what's new (the notification board, read in full here) and a countdown →
 // quick actions → the mind-map spotlight (with the visitor's own "continue" row) → key
 // facts → subjects → notes → where I am in the year → common questions. Phones and
 // tablets also get an app-style bottom bar.
@@ -49,9 +48,6 @@ export function CbseLanding({ data }: { data: CbseLandingData }) {
   return (
     <main id="top" className="scroll-mt-32 pb-20 lg:pb-0">
       <CbseNav board={board} current="overview" />
-      <NotificationTicker
-        notices={notices.slice(0, 8).map(({ id, slug: s, title, publishedAt, isImportant }) => ({ id, slug: s, title, publishedAt, isImportant }))}
-      />
       <CbseHero
         board={board}
         practiceHref={links.practice}

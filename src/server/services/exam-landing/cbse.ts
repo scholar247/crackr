@@ -6,7 +6,9 @@ import { questionRepository } from '@/server/repositories/question.repository';
 import { notificationRepository } from '@/server/repositories/notification.repository';
 import { samplePaperRepository } from '@/server/repositories/sample-paper.repository';
 import { mindMapRepository } from '@/server/repositories/mind-map.repository';
+import { cache } from 'react';
 import { mindMapsPath } from '@/lib/mind-maps';
+import { cbseSubjectPath } from '@/lib/cbse-hubs';
 import { blogsPath } from '@/server/services/blog-browse';
 import { samplePapersPath } from '@/lib/sample-papers';
 import { BOARD_NOTIFICATION_LIMIT, NEW_NOTICE_DAYS, noticeHref } from '@/lib/notifications';
@@ -25,6 +27,8 @@ export interface LandingTopic {
   name: string;
   questionCount: number;
   practiceHref: string;
+  /** Names of everything below the topic (subtopics), in syllabus order. */
+  subtopics: string[];
 }
 
 export interface LandingChapter {
@@ -42,6 +46,8 @@ export interface LandingChapter {
   mindMapHref: string | null;
   /** Main topics in that mind map (0 when none). */
   mindMapTopics: number;
+  /** The chapter's hub page (/exams/<exam>/<subject>/<chapter>). */
+  hubHref: string;
 }
 
 export interface LandingSubject {
@@ -57,6 +63,8 @@ export interface LandingSubject {
   /** Published mind maps in this subject (0 → no link). */
   mindMapCount: number;
   mindMapsHref: string;
+  /** The subject's hub page (/exams/<exam>/<subject>). */
+  hubHref: string;
 }
 
 export interface LandingMock {
@@ -87,27 +95,18 @@ function leafNames(node: SyllabusNode): string[] {
   return node.children.flatMap((c) => [c.name, ...leafNames(c)]);
 }
 
-// Everything a CBSE board landing (home or inner page) shows, read through the existing
-// repositories in one parallel batch. The progress lookup only runs for a signed-in viewer.
-export async function getCbseLandingData(exam: LandingExam, userId: string | null, board: CbseBoard) {
-  const [syllabus, spotlight, articleCounts, articles, practiceMocks, officialMocks, progressGroups, notifications, samplePapers, mindMaps] = await Promise.all([
-    taxonomyRepository.getSyllabusTree(exam.id),
-    examSpotlightRepository.getSpotlight(exam.id),
-    articleRepository.countPublishedByNode(),
-    articleRepository.findPublishedByExam(exam.id, 12),
-    assessmentRepository.findPublicByExam(exam.id, 4),
-    assessmentRepository.findOpenMocksForExams([exam.id], 4),
-    userId ? assessmentRepository.getUserProgress(userId, 'exam') : Promise.resolve(null),
-    notificationRepository.listBoardByExam(exam.id, BOARD_NOTIFICATION_LIMIT),
-    samplePaperRepository.listPublishedByExam(exam.id),
-    mindMapRepository.listPublishedByExam(exam.id),
-  ]);
+type MindMapSummary = { chapterNodeId: string; topicCount: number };
+
+/** Subjects → chapters → topics with live counts and links (shared by the home, syllabus and hub pages). */
+function buildSubjects(
+  exam: LandingExam,
+  board: CbseBoard,
+  syllabus: SyllabusNode[],
+  { questionCounts, articleCounts, mindMaps }: { questionCounts: Map<string, number>; articleCounts: Map<string, number>; mindMaps: MindMapSummary[] },
+): LandingSubject[] {
   const publishedMindMaps = new Set(mindMaps.map((m) => m.chapterNodeId));
   const mindMapTopics = new Map(mindMaps.map((m) => [m.chapterNodeId, m.topicCount]));
-
-  const questionCounts = await questionRepository.countPublishedByNodes([...collectIds(syllabus)], exam.id);
-
-  const subjects: LandingSubject[] = syllabus.map((subject) => ({
+  return syllabus.map((subject) => ({
     id: subject.id,
     slug: subject.slug,
     name: board.shortSubjectName(subject.name),
@@ -118,6 +117,7 @@ export async function getCbseLandingData(exam: LandingExam, userId: string | nul
     notesHref: blogsPath(exam.slug, [subject]),
     mindMapCount: subject.children.filter((c) => publishedMindMaps.has(c.id)).length,
     mindMapsHref: mindMapsPath(exam.slug, subject.slug),
+    hubHref: cbseSubjectPath(exam.slug, subject.slug),
     chapters: subject.children
       .filter((c) => c.nodeType === 'CHAPTER')
       .map((chapter) => ({
@@ -135,13 +135,56 @@ export async function getCbseLandingData(exam: LandingExam, userId: string | nul
           name: topic.name,
           questionCount: questionCounts.get(topic.id) ?? 0,
           practiceHref: practiceHref(exam.slug, subject.id, chapter.id, topic.id),
+          subtopics: leafNames(topic),
         })),
         practiceHref: practiceHref(exam.slug, subject.id, chapter.id),
         notesHref: blogsPath(exam.slug, [subject, chapter]),
         mindMapHref: publishedMindMaps.has(chapter.id) ? mindMapsPath(exam.slug, subject.slug, chapter.slug) : null,
         mindMapTopics: mindMapTopics.get(chapter.id) ?? 0,
+        hubHref: cbseSubjectPath(exam.slug, subject.slug, chapter.slug),
       })),
   }));
+}
+
+/**
+ * Data for the subject and chapter hub pages: the syllabus with live counts and the class's
+ * published sample papers — without the home page's extras (notifications, mocks, spotlight).
+ * Cached per request, so metadata and render share one read.
+ */
+export const getCbseHubData = cache(async (exam: LandingExam, board: CbseBoard) => {
+  const [syllabus, articleCounts, samplePapers, mindMaps] = await Promise.all([
+    taxonomyRepository.getSyllabusTree(exam.id),
+    articleRepository.countPublishedByNode(),
+    samplePaperRepository.listPublishedByExam(exam.id),
+    mindMapRepository.listPublishedByExam(exam.id),
+  ]);
+  const questionCounts = await questionRepository.countPublishedByNodes([...collectIds(syllabus)], exam.id);
+  return {
+    subjects: buildSubjects(exam, board, syllabus, { questionCounts, articleCounts, mindMaps }),
+    samplePapers,
+    links: { practice: practiceHref(exam.slug) },
+  };
+});
+
+export type CbseHubData = Awaited<ReturnType<typeof getCbseHubData>>;
+
+// Everything a CBSE board landing (home or inner page) shows, read through the existing
+// repositories in one parallel batch. The progress lookup only runs for a signed-in viewer.
+export async function getCbseLandingData(exam: LandingExam, userId: string | null, board: CbseBoard) {
+  const [syllabus, spotlight, articleCounts, articles, practiceMocks, officialMocks, progressGroups, notifications, samplePapers, mindMaps] = await Promise.all([
+    taxonomyRepository.getSyllabusTree(exam.id),
+    examSpotlightRepository.getSpotlight(exam.id),
+    articleRepository.countPublishedByNode(),
+    articleRepository.findPublishedByExam(exam.id, 12),
+    assessmentRepository.findPublicByExam(exam.id, 4),
+    assessmentRepository.findOpenMocksForExams([exam.id], 4),
+    userId ? assessmentRepository.getUserProgress(userId, 'exam') : Promise.resolve(null),
+    notificationRepository.listBoardByExam(exam.id, BOARD_NOTIFICATION_LIMIT),
+    samplePaperRepository.listPublishedByExam(exam.id),
+    mindMapRepository.listPublishedByExam(exam.id),
+  ]);
+  const questionCounts = await questionRepository.countPublishedByNodes([...collectIds(syllabus)], exam.id);
+  const subjects = buildSubjects(exam, board, syllabus, { questionCounts, articleCounts, mindMaps });
 
   // Chapters with a published mind map, interleaved across subjects so the home page's
   // spotlight shows variety (Science, Maths, English… rather than one subject first).

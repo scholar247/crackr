@@ -12,6 +12,7 @@ import { CbseNotesPage } from './pages/notes-page';
 import { CbseMockTestsPage } from './pages/mock-tests-page';
 import { samplePaperSubpage } from './pages/sample-papers';
 import { mindMapSubpage } from './pages/mind-maps';
+import { subjectHubSubpage } from './pages/subject-hub';
 import { CBSE_SECTIONS, cbsePath } from './paths';
 import { cbseMeta } from './seo';
 
@@ -93,7 +94,9 @@ export function cbseLanding(board: CbseBoard): ExamLanding {
     subpage: (path) => {
       if (path[0] === 'sample-papers') return samplePaperSubpage(board, path.slice(1));
       if (path[0] === 'mind-maps') return mindMapSubpage(board, path.slice(1));
-      return path.length === 1 ? (PAGES[path[0]] ?? null) : null;
+      if (path.length === 1 && PAGES[path[0]]) return PAGES[path[0]];
+      // Subject and chapter hubs (/science, /science/life-processes); section names are reserved.
+      return subjectHubSubpage(board, path);
     },
     // Mind map pages are added to the sitemap only when published (see app/sitemap.ts).
     sitemapPaths: () => [...CBSE_SECTIONS],

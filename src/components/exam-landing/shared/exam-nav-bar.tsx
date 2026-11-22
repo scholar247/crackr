@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SECTION_ICONS } from './exam-nav-icons';
 import { cn } from '@/lib/utils';
 
@@ -12,15 +13,22 @@ export interface ExamNavBarItem {
   href: string;
 }
 
+/** Optional "Subjects" mega-menu: every subject and its chapters, one click away. */
+export interface ExamNavMenu {
+  title: string;
+  subjects: { name: string; href: string; chapters: { name: string; href: string }[] }[];
+}
+
 /** Sections to flag with a small "new" dot. */
 const NEW = new Set(['mind-maps']);
 
 // The exam's section menu: sticky under the site header, pill-style with icons. It scrolls
 // sideways when it doesn't fit — the current section is scrolled into view, the edges fade
 // and (on pointer devices) arrows appear, so it's obvious there is more.
-export function ExamNavBar({ label, items, current }: { label: string; items: readonly ExamNavBarItem[]; current?: string }) {
+export function ExamNavBar({ label, items, current, menu }: { label: string; items: readonly ExamNavBarItem[]; current?: string; menu?: ExamNavMenu }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const el = scroller.current;
@@ -55,6 +63,57 @@ export function ExamNavBar({ label, items, current }: { label: string; items: re
             !edges.left && edges.right && '[mask-image:linear-gradient(to_left,transparent,black_40px)]',
           )}
         >
+          {menu && menu.subjects.length > 0 && (
+            <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${menu.title}: subjects and chapters`}
+                  className={cn(
+                    'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap transition-all active:scale-95',
+                    menuOpen ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:border-primary/40 hover:text-primary',
+                  )}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden /> Subjects
+                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', menuOpen && 'rotate-180')} aria-hidden />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" sideOffset={8} className="max-h-[70vh] w-[min(60rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-0 shadow-2xl">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+                  <p className="text-sm font-semibold text-foreground">{menu.title}</p>
+                  <p className="hidden text-xs text-muted-foreground sm:block">Open a subject or chapter — topics, mind map, MCQs, notes and papers in one place</p>
+                </div>
+                <div className="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
+                  {menu.subjects.map((s) => (
+                    <div key={s.href} className="min-w-0">
+                      <Link
+                        href={s.href}
+                        onClick={() => setMenuOpen(false)}
+                        className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm font-bold text-foreground hover:bg-primary/5 hover:text-primary"
+                      >
+                        {s.name}
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+                      </Link>
+                      <ul className="mt-1 space-y-0.5">
+                        {s.chapters.map((c) => (
+                          <li key={c.href}>
+                            <Link
+                              href={c.href}
+                              onClick={() => setMenuOpen(false)}
+                              className="block truncate rounded-md px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              title={c.name}
+                            >
+                              {c.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
           {items.map((item) => {
             const Icon = SECTION_ICONS[item.key];
             const isCurrent = current === item.key;

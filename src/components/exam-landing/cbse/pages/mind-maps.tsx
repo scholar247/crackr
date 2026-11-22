@@ -9,6 +9,7 @@ import { JsonLd } from '@/components/exam-landing/shared/json-ld';
 import { MindMap } from '@/components/mind-map/mind-map';
 import { MindMapIndex, type IndexSubject } from '@/components/mind-map/mind-map-index';
 import { MindMapMarkdown } from '@/components/mind-map/markdown';
+import { cbseSubjectPath } from '@/lib/cbse-hubs';
 import { RevisionChecklist } from '@/components/mind-map/revision-checklist';
 import { colourFor } from '@/components/mind-map/palette';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,7 @@ function indexSubjects(board: CbseBoard, index: Index): IndexSubject[] {
       id: s.subject.id,
       name: board.shortSubjectName(s.subject.name),
       href: mindMapsPath(board.examSlug, s.subject.slug),
+      hubHref: cbseSubjectPath(board.examSlug, s.subject.slug),
       totalChapters: s.totalChapters,
       chapters: s.chapters.map((c) => ({ id: c.id, name: c.name, href: mindMapsPath(board.examSlug, s.subject.slug, c.slug), topicCount: c.topicCount, intro: c.intro })),
     }));
@@ -112,6 +114,7 @@ function SubjectPage({ board, entry }: { board: CbseBoard; entry: Index[number] 
       <PageSection id="related" title={`More ${c} ${subject} resources`}>
         <ul className="flex flex-wrap gap-2">
           {[
+            { href: cbseSubjectPath(board.examSlug, entry.subject.slug), label: `All ${c} ${subject} chapters` },
             { href: `${cbsePath(board.examSlug, 'syllabus')}#syllabus-${entry.subject.slug}`, label: `${c} ${subject} syllabus` },
             { href: cbsePath(board.examSlug, 'practice'), label: `${c} ${subject} MCQs` },
             { href: cbsePath(board.examSlug, 'notes'), label: `${c} notes` },
@@ -253,6 +256,17 @@ function ChapterPage({ board, data }: { board: CbseBoard; data: ChapterMindMap }
 
         <aside className="space-y-4 lg:sticky lg:top-28" aria-label="Revision and practice">
           <RevisionChecklist storageKey={`mindmap-revised:${board.examSlug}:${data.chapter.id}`} topics={topics.map((t) => ({ id: t.id, label: t.label, subtopics: countNodes(t.children) }))} />
+
+          <Link
+            href={cbseSubjectPath(board.examSlug, data.subject.slug, data.chapter.slug)}
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition hover:border-primary/30 hover:shadow-md"
+          >
+            <span>
+              <span className="block font-semibold text-foreground group-hover:text-primary">{data.chapter.name} chapter guide</span>
+              <span className="block text-xs text-muted-foreground">All topics, key points and practice</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+          </Link>
 
           <div className="rounded-2xl border border-border bg-card p-5">
             <p className="font-semibold text-foreground">Practise {data.chapter.name}</p>

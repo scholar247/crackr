@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Layers, Network } from 'lucide-react';
 import type { LandingSubject } from '@/server/services/exam-landing/cbse';
 import { SubjectIcon } from './subject-icon';
 
@@ -24,11 +24,16 @@ export function PracticeDirectory({ subjects, classLabel }: { subjects: LandingS
                 {classLabel} {s.name} MCQs
               </span>
             </h3>
-            {s.questionCount > 0 && (
-              <Link href={s.practiceHref} className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                All {s.questionCount} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            <div className="flex shrink-0 items-center gap-3">
+              <Link href={s.hubHref} className="hidden items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary sm:flex" title={`${classLabel} ${s.name}: all chapters`}>
+                <Layers className="h-3.5 w-3.5" aria-hidden /> Subject guide
               </Link>
-            )}
+              {s.questionCount > 0 && (
+                <Link href={s.practiceHref} className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                  All {s.questionCount} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              )}
+            </div>
           </div>
 
           <ol className="divide-y divide-border">
@@ -48,6 +53,16 @@ export function PracticeDirectory({ subjects, classLabel }: { subjects: LandingS
                           <span className="font-medium text-muted-foreground">{c.name}</span>
                         )}
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{c.questionCount > 0 ? `${c.questionCount} Qs` : 'Soon'}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        <Link href={c.hubHref} className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary">
+                          <Layers className="h-3 w-3" aria-hidden /> Chapter guide
+                        </Link>
+                        {c.mindMapHref && (
+                          <Link href={c.mindMapHref} className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary">
+                            <Network className="h-3 w-3" aria-hidden /> Mind map
+                          </Link>
+                        )}
                       </div>
                       {topics.length > 0 && (
                         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`${c.name} topics`}>

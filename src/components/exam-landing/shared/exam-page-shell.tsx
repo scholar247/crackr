@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ExamNavBar } from './exam-nav-bar';
+import { ExamNavBar, type ExamNavMenu } from './exam-nav-bar';
 import { Breadcrumbs, type Crumb } from './breadcrumbs';
 import { SECTION_HEADING, SECTION_ICONS, sectionGradient } from './exam-nav-icons';
 
@@ -24,8 +24,8 @@ export interface NextStep {
 
 // An exam's section menu (Overview, Syllabus, Practice…): sticky under the site navbar,
 // pill-style with icons, scrolling sideways on phones (see ExamNavBar).
-export function ExamNav({ label, items, current }: { label: string; items: readonly ExamNavItem[]; current?: string }) {
-  return <ExamNavBar label={label} items={items} current={current} />;
+export function ExamNav({ label, items, current, menu }: { label: string; items: readonly ExamNavItem[]; current?: string; menu?: ExamNavMenu }) {
+  return <ExamNavBar label={label} items={items} current={current} menu={menu} />;
 }
 
 // Frame for an exam's inner pages: section menu, a header with the section's icon and
@@ -43,6 +43,7 @@ export function ExamPageShell({
   compact = false,
   sectionKey,
   dock,
+  actions,
   children,
 }: {
   nav: ReactNode;
@@ -60,6 +61,8 @@ export function ExamPageShell({
   sectionKey?: string;
   /** Bottom navigation for phones and tablets. */
   dock?: ReactNode;
+  /** Buttons shown under the intro (e.g. a hub page's quick links). */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const Icon = sectionKey ? SECTION_ICONS[sectionKey] : undefined;
@@ -98,6 +101,7 @@ export function ExamPageShell({
               </h1>
               {/* Compact: the full intro stays in the page (for readers and search engines), shown in two lines. */}
               <div className={compact ? 'text-body-sm mt-1.5 line-clamp-2 text-muted-foreground' : 'text-body-lg mt-3 text-muted-foreground'}>{intro}</div>
+              {actions && <div className="mt-5">{actions}</div>}
             </div>
             {aside}
           </div>

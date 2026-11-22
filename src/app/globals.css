@@ -1007,13 +1007,6 @@ body {
 }
 
 
-/* Notification ticker: the headline list is rendered twice side by side, so sliding the
-   track by half its width loops seamlessly. */
-@keyframes notice-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
 /* Mind map print/PDF: only the map is printed, fully expanded and fitted to an A4
    landscape page by the component (which also injects the @page rule while printing).
    Vector output — the real HTML/SVG, not a screenshot. */

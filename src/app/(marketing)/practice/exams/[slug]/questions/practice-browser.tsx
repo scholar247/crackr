@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, X, Info, ArrowLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, X, Info, ArrowLeft, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BlogContent } from '@/components/blog/blog-content';
 import { InlineMarkdown } from '@/components/questions/inline-markdown';
 import { cn } from '@/lib/utils';
+import { isMindMapExam } from '@/lib/mind-maps';
+import { cbseSubjectPath } from '@/lib/cbse-hubs';
 import type { SyllabusNode } from '@/server/repositories/taxonomy.repository';
 
 interface QuestionOption {
@@ -205,6 +207,23 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
                   </SelectContent>
                 </Select>
               </PickerField>
+
+              {/* CBSE: the chapter (or subject) being practised, one click away. */}
+              {isMindMapExam(examSlug) &&
+                (() => {
+                  const subject = subjects.find((s) => s.id === subjectId);
+                  const chapter = chapters.find((c) => c.id === chapterId && c.nodeType === 'CHAPTER');
+                  if (!subject) return null;
+                  return (
+                    <Link
+                      href={cbseSubjectPath(examSlug, subject.slug, chapter?.slug)}
+                      className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-body-sm font-medium text-primary hover:bg-primary/10"
+                    >
+                      <Layers className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 truncate">{chapter ? `${chapter.name}: topics, notes & mind map` : `All ${subject.name.replace(/\s*\(Class \d+\)$/, '')} chapters`}</span>
+                    </Link>
+                  );
+                })()}
 
               <PickerField label="Sort">
                 <Select value={sort} onValueChange={setSort}>
