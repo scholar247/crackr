@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, Database, History, PanelLeft, PanelLeftClose, Rows3, TerminalSquare } from 'lucide-react';
+import { ChevronLeft, Database, History, Keyboard, MousePointerClick, PanelLeft, PanelLeftClose, Rows3, TerminalSquare } from 'lucide-react';
 import { toast } from 'sonner';
-import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { cn } from '@/lib/utils';
 import { formatSQL } from '@/lib/sql-playground/highlight';
 import type { SqlTemplate } from '@/lib/sql-playground/templates';
 import type { BottomPanel, HistoryItem, QueryRun, SqlExecuteResult, Tab } from '@/lib/sql-playground/types';
-import { EditorToolbar } from './editor-toolbar';
+import { EditorActions } from './editor-toolbar';
 import { HistoryPanel } from './history-panel';
 import { ResultsTable } from './results-table';
 import { SchemaSidebar } from './schema-sidebar';
@@ -66,7 +65,7 @@ export function SqlPlayground({ template }: { template: SqlTemplate }) {
   const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
   if (!isClient) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-background text-sm text-muted-foreground">
+      <div className="flex h-full items-center justify-center bg-background text-sm text-muted-foreground">
         Loading SQL Playground…
       </div>
     );
@@ -87,7 +86,7 @@ function Workspace({ template }: { template: SqlTemplate }) {
   const [history, setHistory] = useState<HistoryItem[]>(() => stored?.history ?? []);
   const [bottomPanel, setBottomPanel] = useState<BottomPanel>('results');
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
-  const [editorHeight, setEditorHeight] = useState(50);
+  const [editorHeight, setEditorHeight] = useState(42);
   const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
   const editorRef = useRef<SqlEditorHandle>(null);
@@ -190,6 +189,7 @@ function Workspace({ template }: { template: SqlTemplate }) {
     );
 
   const handlePreview = (sql: string) => {
+    if (window.innerWidth < 768) setSidebarOpen(false);
     updateTab(activeTab, { query: sql });
     runQuery(activeTab, sql);
   };
@@ -219,44 +219,55 @@ function Workspace({ template }: { template: SqlTemplate }) {
   const resultCount = currentTab.run?.result?.isQuery ? currentTab.run.result.rows.length : null;
 
   return (
-    <div className="sql-playground flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-2 sm:px-3">
+    <div className="sql-playground flex h-full flex-col overflow-hidden bg-background text-foreground">
+      {/* One row: schema toggle, back to databases, current database, then the editor actions. */}
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 sm:px-3">
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((s) => !s)}
+          className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+          aria-label={sidebarOpen ? 'Hide schema' : 'Show schema'}
+          aria-expanded={sidebarOpen}
+          title={sidebarOpen ? 'Hide schema' : 'Show schema'}
+        >
+          {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+        </button>
+
         <Link
           href="/sql-playground"
-          className="flex items-center gap-1 rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           title="All databases"
         >
           <ChevronLeft className="h-4 w-4" />
-          <TerminalSquare className="h-4 w-4 text-primary" />
-          <span className="hidden font-semibold text-foreground sm:inline">SQL Playground</span>
+          <span className="hidden md:inline">Databases</span>
         </Link>
 
-        <div className="h-5 w-px bg-border" />
-
-        <div className="flex min-w-0 items-center gap-1.5 rounded border border-border bg-muted px-2.5 py-1 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1 text-xs">
           <Database className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span className="truncate font-medium">{template.name}</span>
+          <span className="truncate font-semibold">{template.name}</span>
           <span className="hidden text-muted-foreground sm:inline">· SQLite</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen((s) => !s)}
-            className="rounded p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-            aria-label={sidebarOpen ? 'Hide schema' : 'Show schema'}
-            title={sidebarOpen ? 'Hide schema' : 'Show schema'}
-          >
-            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
-          </button>
-          <ThemeToggle />
+        <div className="ml-auto">
+          <EditorActions
+            isRunning={currentTab.isRunning}
+            modKey={modKey}
+            onRun={() => runActive()}
+            onFormat={handleFormat}
+            onCopy={handleCopy}
+            onClear={() => updateTab(activeTab, { query: '' })}
+          />
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex flex-1 overflow-hidden">
+        {/* Phones and small tablets: the schema slides over the editor instead of squeezing it. */}
+        {sidebarOpen && (
+          <button type="button" aria-label="Hide schema" onClick={() => setSidebarOpen(false)} className="absolute inset-0 z-10 bg-black/40 md:hidden" />
+        )}
         <aside
           className={cn(
-            'shrink-0 overflow-hidden border-border bg-card transition-[width] duration-200',
+            'shrink-0 overflow-hidden border-border bg-card transition-[width] duration-200 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20 max-md:shadow-xl',
             sidebarOpen ? 'w-64 border-r' : 'w-0',
           )}
         >
@@ -277,19 +288,10 @@ function Workspace({ template }: { template: SqlTemplate }) {
             onAdd={addTab}
             onClose={closeTab}
             onRename={(id, title) => updateTab(id, { title })}
+            meta={`${currentTab.query.split('\n').length} lines · ${currentTab.query.length.toLocaleString()} chars`}
           />
 
           <div className="flex flex-col overflow-hidden" style={{ height: `${editorHeight}%` }}>
-            <EditorToolbar
-              isRunning={currentTab.isRunning}
-              lineCount={currentTab.query.split('\n').length}
-              charCount={currentTab.query.length}
-              modKey={modKey}
-              onRun={() => runActive()}
-              onFormat={handleFormat}
-              onCopy={handleCopy}
-              onClear={() => updateTab(activeTab, { query: '' })}
-            />
             <div className="min-h-0 flex-1">
               <SqlEditor
                 key={currentTab.id}
@@ -356,13 +358,29 @@ function Workspace({ template }: { template: SqlTemplate }) {
               ) : currentTab.run ? (
                 <ResultsTable key={currentTab.run.id} run={currentTab.run} />
               ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
-                  <TerminalSquare className="h-7 w-7 opacity-30" />
-                  <p>
-                    Press{' '}
-                    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-primary">{modKey}+Enter</kbd>{' '}
-                    to run your query
-                  </p>
+                // m-auto centres the card but, unlike items-center, still scrolls when the panel is short.
+                <div className="flex h-full overflow-y-auto p-4">
+                  <div className="m-auto w-full max-w-md text-center">
+                    <TerminalSquare className="mx-auto h-7 w-7 text-primary/60" />
+                    <p className="mt-2 text-sm font-semibold text-foreground">Run a query to see results here</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Every run starts from a fresh copy of {template.name}, so you can change anything.</p>
+                    <ul className="mt-4 grid gap-2 text-left text-xs sm:grid-cols-2">
+                      {[
+                        { icon: Keyboard, keys: `${modKey}+Enter`, text: 'Run the query, or just the selected part' },
+                        { icon: Keyboard, keys: 'Shift+Alt+F', text: 'Format the query' },
+                        { icon: MousePointerClick, keys: '▶ on a table', text: 'Preview its first 50 rows' },
+                        { icon: MousePointerClick, keys: 'Click a column', text: 'Insert its name at the cursor' },
+                      ].map(({ icon: Icon, keys, text }) => (
+                        <li key={keys} className="flex items-start gap-2 rounded-lg border border-border bg-card p-2.5">
+                          <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                          <span>
+                            <kbd className="font-mono font-semibold text-foreground">{keys}</kbd>
+                            <span className="block text-muted-foreground">{text}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               )}
             </div>

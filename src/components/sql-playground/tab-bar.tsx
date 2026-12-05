@@ -12,9 +12,11 @@ interface Props {
   onAdd: () => void;
   onClose: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  /** Small status text at the right end (e.g. line and character count). */
+  meta?: string;
 }
 
-export function TabBar({ tabs, activeTab, onSelect, onAdd, onClose, onRename }: Props) {
+export function TabBar({ tabs, activeTab, onSelect, onAdd, onClose, onRename, meta }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
@@ -92,6 +94,8 @@ export function TabBar({ tabs, activeTab, onSelect, onAdd, onClose, onRename }: 
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
+
+      {meta && <span className="mb-2 ml-auto hidden shrink-0 pl-3 font-mono text-[11px] text-muted-foreground sm:inline">{meta}</span>}
     </div>
   );
 }

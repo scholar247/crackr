@@ -120,7 +120,7 @@ export function SchemaSidebar({ template, onInsert, onPreview }: Props) {
                       title={`SELECT * FROM ${table.name} LIMIT 50`}
                       aria-label={`Preview ${table.name}`}
                       onClick={() => onPreview(`SELECT *\nFROM ${quoteIdent(table.name)}\nLIMIT 50;\n`)}
-                      className="mr-1 rounded p-1 text-muted-foreground opacity-0 hover:bg-background hover:text-primary focus-visible:opacity-100 group-hover:opacity-100"
+                      className="mr-1 rounded p-1 text-muted-foreground opacity-50 hover:bg-background hover:text-primary focus-visible:opacity-100 group-hover:opacity-100"
                     >
                       <Play className="h-3 w-3" />
                     </button>
