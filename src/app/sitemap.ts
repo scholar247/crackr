@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { articleRepository } from '@/server/repositories/article.repository';
 import { taxonomyRepository } from '@/server/repositories/taxonomy.repository';
 import { SITE_URL as BASE_URL } from '@/lib/site-config';
-import { EXAM_LANDINGS } from '@/components/exam-landing/registry';
+import { EXAM_LANDINGS, PAPERS_HIDDEN_EXAMS } from '@/components/exam-landing/registry';
 import { samplePaperRepository } from '@/server/repositories/sample-paper.repository';
 import { samplePapersPath } from '@/lib/sample-papers';
 import { notificationRepository } from '@/server/repositories/notification.repository';
@@ -101,6 +101,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!prev || at > prev) newest.set(path, at);
   };
   for (const p of samplePapers) {
+    if (PAPERS_HIDDEN_EXAMS.has(p.examSlug)) continue;
     bump(samplePapersPath(p.examSlug), p.updatedAt);
     bump(samplePapersPath(p.examSlug, p.year), p.updatedAt);
     bump(samplePapersPath(p.examSlug, p.year, p.subjectSlug), p.updatedAt);

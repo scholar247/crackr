@@ -10,7 +10,7 @@ import { SamplePaperCard, type SubjectCardPaper } from './sample-paper-card';
  * subjects to need one (CBSE 12 has dozens). Every card is in the server-rendered HTML;
  * the filter only hides cards, so crawlers still see every link.
  */
-export function SamplePaperGrid({ examSlug, papers, searchable = false }: { examSlug: string; papers: SubjectCardPaper[]; searchable?: boolean }) {
+export function SamplePaperGrid({ examSlug, papers, searchable = false, schemeLabel }: { examSlug: string; papers: SubjectCardPaper[]; searchable?: boolean; schemeLabel?: string }) {
   const [query, setQuery] = useState('');
   const showSearch = searchable && papers.length > 8;
   const q = query.trim().toLowerCase();
@@ -33,7 +33,7 @@ export function SamplePaperGrid({ examSlug, papers, searchable = false }: { exam
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {papers.map((p) => (
           <li key={p.id} hidden={!visible.includes(p)}>
-            <SamplePaperCard examSlug={examSlug} paper={p} />
+            <SamplePaperCard examSlug={examSlug} paper={p} schemeLabel={schemeLabel} />
           </li>
         ))}
       </ul>

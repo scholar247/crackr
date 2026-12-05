@@ -16,11 +16,11 @@ export function CbseNotesPage({ data }: { data: CbseLandingData }) {
     <CbsePageShell
       board={board}
       current="notes"
-      eyebrow={`CBSE · ${c} · Study material`}
+      eyebrow={`${board.eyebrow} · Study material`}
       title={`${board.label} Notes: Chapter-wise Revision`}
       intro={
         <>
-          Chapter notes, solved examples and quick revision guides for {c}, mapped to the CBSE syllabus. Read a chapter&apos;s notes, then practise its questions to
+          Chapter notes, solved examples and quick revision guides for {c}, mapped to the {board.label} syllabus. Read a chapter&apos;s notes, then practise its questions to
           check you&apos;ve understood it.
         </>
       }

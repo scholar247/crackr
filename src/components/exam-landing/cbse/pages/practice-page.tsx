@@ -15,14 +15,14 @@ import { cbsePath } from '../paths';
 export function CbsePracticePage({ data, today, streak }: { data: CbseLandingData; today: string; streak: StreakSummary | null }) {
   const { board, exam, subjects, stats, links } = data;
   const c = board.shortLabel;
-  const chapterLinks = subjects.flatMap((s) => s.chapters.filter((ch) => ch.questionCount > 0).map((ch) => ({ name: `${c} ${s.name}: ${ch.name} MCQs`, href: ch.practiceHref })));
+  const chapterLinks = subjects.flatMap((s) => s.chapters.filter((ch) => ch.questionCount > 0).map((ch) => ({ name: `${c} ${s.name}: ${ch.name} ${board.copy.questionNoun}`, href: ch.practiceHref })));
 
   return (
     <CbsePageShell
       board={board}
       current="practice"
-      eyebrow={`CBSE · ${c} · Practice`}
-      title={`${board.label} MCQ Practice with Solutions`}
+      eyebrow={`${board.eyebrow} · Practice`}
+      title={`${board.label} ${board.copy.questionNoun === 'MCQs' ? 'MCQ' : 'Question'} Practice with Solutions`}
       intro={
         // One string: JSX trims whitespace around line breaks in mixed text, which dropped spaces here.
         [
@@ -46,14 +46,14 @@ export function CbsePracticePage({ data, today, streak }: { data: CbseLandingDat
         />
       </PageSection>
 
-      <PageSection id="find" title={`Find ${c} MCQs by subject, chapter and topic`} description="Narrow down step by step — the button always shows how many questions you'll get.">
+      <PageSection id="find" title={`Find ${c} ${board.copy.questionNoun} by subject, chapter and topic`} description="Narrow down step by step — the button always shows how many questions you'll get.">
         {/* useSearchParams in the finder needs a Suspense boundary; the fallback keeps the layout steady. */}
         <Suspense fallback={<div className="h-64 rounded-2xl border border-border bg-card" />}>
           <PracticeFinder subjects={subjects} classLabel={c} totalQuestions={stats.mcqs} examPracticeHref={links.practice} />
         </Suspense>
       </PageSection>
 
-      <PageSection id="chapters" title={`All ${c} MCQs by chapter and topic`} description="Every chapter and topic with questions — jump straight into the one you're revising.">
+      <PageSection id="chapters" title={`All ${c} ${board.copy.questionNoun} by chapter and topic`} description="Every chapter and topic with questions — jump straight into the one you're revising.">
         <PracticeDirectory subjects={subjects} classLabel={c} />
       </PageSection>
 
@@ -62,7 +62,7 @@ export function CbsePracticePage({ data, today, streak }: { data: CbseLandingDat
           data={{
             '@context': 'https://schema.org',
             '@type': 'ItemList',
-            name: `${board.label} chapter-wise MCQs`,
+            name: `${board.label} chapter-wise ${board.copy.questionNoun}`,
             itemListElement: chapterLinks.map((l, i) => ({ '@type': 'ListItem', position: i + 1, name: l.name, url: absoluteUrl(l.href) })),
           }}
         />

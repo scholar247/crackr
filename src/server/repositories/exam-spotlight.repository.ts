@@ -4,6 +4,7 @@ import { assessments, articles, contentExamMap, contentNodeMap, questions, exams
 import { taxonomyRepository } from './taxonomy.repository';
 import { dailyQuestionRepository } from './daily-question.repository';
 import { istDayKey } from '@/lib/ist-date';
+import { isPyq } from './question.repository';
 
 // Calendar day in IST — the audience is Indian exam aspirants, so "today's problem"
 // should roll over at their midnight, not the server's.
@@ -47,7 +48,7 @@ async function getStats(examId: string): Promise<ExamSpotlightStats> {
       .from(questions)
       .innerJoin(contentExamMap, and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.contentId, questions.id)))
       .where(and(eq(contentExamMap.examId, examId), eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'))),
-    // PYQs are questions tagged "pyq" (freeform tags column).
+    // PYQs: questions with a source year, or the legacy "pyq" tag (see isPyq).
     db
       .select({ n: sql<number>`count(distinct ${questions.id})` })
       .from(questions)
@@ -57,7 +58,7 @@ async function getStats(examId: string): Promise<ExamSpotlightStats> {
           eq(contentExamMap.examId, examId),
           eq(questions.status, 'PUBLISHED'),
           eq(questions.visibility, 'PUBLIC'),
-          sql`json_contains(${questions.tags}, '"pyq"')`,
+          isPyq(),
         ),
       ),
     db
@@ -201,7 +202,7 @@ async function getPlatformStats() {
     db
       .select({ n: sql<number>`count(*)` })
       .from(questions)
-      .where(and(eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'), sql`json_contains(${questions.tags}, '"pyq"')`)),
+      .where(and(eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'), isPyq())),
     db
       .select({ n: sql<number>`count(*)` })
       .from(assessments)
@@ -257,7 +258,7 @@ async function getAllExamSummaries(): Promise<Record<string, ExamSummaryStats>> 
       .select({ examId: contentExamMap.examId, n: sql<number>`count(distinct ${questions.id})` })
       .from(questions)
       .innerJoin(contentExamMap, and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.contentId, questions.id)))
-      .where(and(eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'), sql`json_contains(${questions.tags}, '"pyq"')`))
+      .where(and(eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'), isPyq()))
       .groupBy(contentExamMap.examId),
     db
       .select({ examId: assessments.examId, n: sql<number>`count(*)` })

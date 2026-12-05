@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { ArrowRight, BellRing, Dumbbell, FileText, GraduationCap } from 'lucide-react';
+import { paperWords, type PaperWords } from '@/lib/sample-papers';
 
 /**
  * The hub's state before any paper is published for an exam: explains the wait and points
  * to what can be done today, instead of a 404. (The page also sets noindex — see
  * emptyHubMetadata — so empty hubs never compete in search.)
  */
-export function SamplePapersEmpty({ examSlug, examLabel }: { examSlug: string; examLabel: string }) {
+export function SamplePapersEmpty({ examSlug, examLabel, words = paperWords({}) }: { examSlug: string; examLabel: string; words?: PaperWords }) {
   const actions = [
     { href: `/practice/exams/${examSlug}`, icon: Dumbbell, title: 'Practise questions', description: 'Chapter-wise questions with worked solutions' },
     { href: '/mocks', icon: FileText, title: 'Take a mock test', description: 'Timed tests on the exam pattern' },
@@ -26,10 +27,10 @@ export function SamplePapersEmpty({ examSlug, examLabel }: { examSlug: string; e
       </div>
 
       <h2 id="empty-heading" className="text-headline-md relative mt-6 text-foreground">
-        {examLabel} sample papers are on the way
+        {examLabel} {words.Papers.toLowerCase()} are on the way
       </h2>
       <p className="text-body-md relative mx-auto mt-2 max-w-lg text-muted-foreground">
-        We add official sample papers and marking schemes as soon as they’re released. Until then, keep your preparation moving with these:
+        We add official {words.paper}s and {words.scheme}s as soon as they’re available. Until then, keep your preparation moving with these:
       </p>
 
       <ul className="relative mx-auto mt-8 grid max-w-3xl gap-3 text-left sm:grid-cols-3">

@@ -22,7 +22,20 @@ export const CBSE_CLASS_12: CbseBoard = {
   examSlug: 'cbse-class-12-board',
   label: 'CBSE Class 12',
   shortLabel: 'Class 12',
+  eyebrow: 'CBSE · Class 12',
   session: '2026–27',
+  sessionLabel: 'Session 2026–27',
+  copy: {
+    examNoun: 'board exam',
+    heroTitle: 'CBSE Class 12 Board Exam',
+    testStyle: 'board-style',
+    patternLabel: 'Paper pattern',
+    questionNoun: 'MCQs',
+    syllabusNote: 'Chapters follow the NCERT textbooks prescribed by CBSE. Always check the official CBSE curriculum for your session for deleted or added topics.',
+    noticesEmpty: 'New CBSE Class 12 circulars, date sheets and results will appear here as soon as CBSE releases them.',
+    papersBlurb: 'Official CBSE sample papers with marking schemes, to read online.',
+    ctaLine: 'Pick the chapter you find hardest and solve ten questions. Small daily wins add up to a strong board result.',
+  },
   /**
    * Expected start of the 2027 board exams. CBSE hasn't released the date sheet yet; in
    * recent years Class 12 papers have started in mid-February (10:30 am IST) and run into

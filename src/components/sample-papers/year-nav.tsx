@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
+import { paperWords, periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
 
 /** Session switcher as plain links (crawlable, works without JS). `current` undefined = "All". */
 export function YearNav({ examSlug, cfg, years, current }: { examSlug: string; cfg: SamplePaperExamConfig; years: number[]; current?: number }) {
@@ -11,7 +11,7 @@ export function YearNav({ examSlug, cfg, years, current }: { examSlug: string; c
     );
 
   return (
-    <nav aria-label={cfg.isBoard ? 'Sample paper sessions' : 'Sample paper years'} className="flex flex-wrap gap-2">
+    <nav aria-label={`${paperWords(cfg).Paper} ${cfg.isBoard ? 'sessions' : 'years'}`} className="flex flex-wrap gap-2">
       <Link href={samplePapersPath(examSlug)} className={pill(current === undefined)} aria-current={current === undefined ? 'page' : undefined}>
         {cfg.isBoard ? 'All sessions' : 'All years'}
       </Link>

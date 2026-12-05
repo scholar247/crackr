@@ -5,16 +5,20 @@ import type { CbseLandingData } from '@/server/services/exam-landing/cbse';
 import { PageSection } from '@/components/exam-landing/shared/exam-page-shell';
 import { CbsePageShell } from '../page-shell';
 import { PatternHighlights, SubjectPatterns } from '../paper-pattern';
+import { boardPaperWords } from '../paths';
 
+// CBSE paper pattern: the board's marks and passing rules, then each subject's paper.
+// (GATE has its own exam pattern page: ../../gate/pages/exam-pattern-page.tsx.)
 export function CbsePaperPatternPage({ data }: { data: CbseLandingData }) {
   const { board, subjects, links } = data;
   const c = board.shortLabel;
+  const w = boardPaperWords(board);
 
   return (
     <CbsePageShell
       board={board}
       current="paper-pattern"
-      eyebrow={`CBSE · ${c} · Session ${board.session}`}
+      eyebrow={`${board.eyebrow} · ${board.sessionLabel}`}
       title={`${board.label} Paper Pattern & Marking Scheme`}
       intro={<>{board.patternIntro} Below is how each paper is split into sections, the question types in each, and the marks they carry.</>}
     >
@@ -35,11 +39,13 @@ export function CbsePaperPatternPage({ data }: { data: CbseLandingData }) {
         <div className="flex flex-wrap gap-3">
           <Button className="rounded-full" asChild>
             <Link href={links.samplePapers}>
-              {c} sample papers <ArrowRight className="h-4 w-4" />
+              {c} {w.Papers.toLowerCase()} <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
           <Button variant="outline" className="rounded-full" asChild>
-            <Link href={links.practice}>Practise {c} MCQs</Link>
+            <Link href={links.practice}>
+              Practise {c} {board.copy.questionNoun}
+            </Link>
           </Button>
         </div>
       </PageSection>

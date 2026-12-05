@@ -13,7 +13,7 @@ export function ExamGlance({ board }: { board: CbseBoard }) {
           <CalendarClock className="h-5 w-5 text-secondary" aria-hidden /> {board.label} exam at a glance
         </h2>
         <Link href={cbsePath(board.examSlug, 'paper-pattern')} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          Full {board.shortLabel} paper pattern <ArrowRight className="h-3.5 w-3.5" />
+          Full {board.shortLabel} {board.copy.patternLabel.toLowerCase()} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

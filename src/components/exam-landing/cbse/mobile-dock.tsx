@@ -24,7 +24,7 @@ export function MobileDock({
     { key: 'overview', href: current === 'overview' ? `${cbsePath(slug)}#top` : cbsePath(slug), label: 'Home', icon: House },
     { key: 'practice', href: practiceHref ?? cbsePath(slug, 'practice'), label: 'Practice', icon: Target },
     hasMindMaps ? { key: 'mind-maps', href: cbsePath(slug, 'mind-maps'), label: 'Mind maps', icon: Network } : null,
-    { key: 'sample-papers', href: cbsePath(slug, 'sample-papers'), label: 'Papers', icon: FileStack },
+    board.hidePyqs ? null : { key: 'sample-papers', href: cbsePath(slug, 'sample-papers'), label: 'Papers', icon: FileStack },
     { key: 'updates', href: `${cbsePath(slug)}#notifications`, label: 'Updates', icon: Bell, badge: newNotices },
   ].filter((i): i is NonNullable<typeof i> => !!i);
 

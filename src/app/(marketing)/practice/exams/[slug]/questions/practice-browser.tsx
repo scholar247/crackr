@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, X, Info, ArrowLeft, Layers } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, X, Info, ArrowLeft, Layers, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BlogContent } from '@/components/blog/blog-content';
@@ -11,6 +11,7 @@ import { InlineMarkdown } from '@/components/questions/inline-markdown';
 import { cn } from '@/lib/utils';
 import { isMindMapExam } from '@/lib/mind-maps';
 import { cbseSubjectPath } from '@/lib/cbse-hubs';
+import { PYQ_PARAM, pyqLabel } from '@/lib/pyq';
 import type { SyllabusNode } from '@/server/repositories/taxonomy.repository';
 
 interface QuestionOption {
@@ -25,6 +26,10 @@ interface Question {
   optionsJson: QuestionOption[];
   explanation: string | null;
   difficulty: string;
+  sourceYear: number | null;
+  sourceQuestionNo: number | null;
+  sourcePaperSubject: string | null;
+  tags: string[] | null;
 }
 
 const DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'] as const;
@@ -39,11 +44,12 @@ interface PracticeBrowserProps {
   examId: string;
   examName: string;
   examSlug: string;
+  examLabel: string;
   syllabus: SyllabusNode[];
   loggedIn: boolean;
 }
 
-export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn }: PracticeBrowserProps) {
+export function PracticeBrowser({ examId, examName, examSlug, examLabel, syllabus, loggedIn }: PracticeBrowserProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Deep-link entry point — e.g. the homepage's "jump to this subject" shortcuts link here
@@ -72,6 +78,8 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
     return subtopic && topic?.children.some((st) => st.id === subtopic) ? subtopic : '';
   });
   const [difficulty, setDifficulty] = useState<string>('all');
+  // Chapter pages link here with ?pyq=1 to practise only previous-year questions.
+  const [pyqOnly, setPyqOnly] = useState(() => searchParams.get(PYQ_PARAM) === '1');
   const [sort, setSort] = useState<string>('newest');
 
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -91,6 +99,7 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
     params.set('examId', examId);
     if (nodeId) params.set('nodeId', nodeId);
     if (difficulty !== 'all') params.set('difficulty', difficulty);
+    if (pyqOnly) params.set(PYQ_PARAM, '1');
     params.set('sort', sort);
 
     try {
@@ -101,7 +110,7 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
     } finally {
       setLoading(false);
     }
-  }, [examId, nodeId, difficulty, sort]);
+  }, [examId, nodeId, difficulty, sort, pyqOnly]);
 
   useEffect(() => {
     const timeout = setTimeout(loadQuestions, 0);
@@ -208,6 +217,13 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
                 </Select>
               </PickerField>
 
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                <span className="flex items-center gap-2 text-body-sm font-medium text-foreground">
+                  <History className="h-4 w-4 text-muted-foreground" /> Previous year only
+                </span>
+                <input type="checkbox" checked={pyqOnly} onChange={(e) => setPyqOnly(e.target.checked)} className="h-4 w-4 accent-primary" />
+              </label>
+
               {/* CBSE: the chapter (or subject) being practised, one click away. */}
               {isMindMapExam(examSlug) &&
                 (() => {
@@ -260,8 +276,10 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
               </div>
             ) : questions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border bg-card/50 p-10 text-center">
-                <p className="text-body-md text-foreground">No published questions match these filters yet.</p>
-                <p className="text-body-sm mt-1 text-muted-foreground">Try a different subject, topic, or difficulty.</p>
+                <p className="text-body-md text-foreground">{pyqOnly ? 'No previous year questions match these filters yet.' : 'No published questions match these filters yet.'}</p>
+                <p className="text-body-sm mt-1 text-muted-foreground">
+                  {pyqOnly ? 'Turn off “Previous year only” to see every question, or try a different subject.' : 'Try a different subject, topic, or difficulty.'}
+                </p>
               </div>
             ) : (
               current && (
@@ -274,6 +292,14 @@ export function PracticeBrowser({ examId, examName, examSlug, syllabus, loggedIn
                       {current.difficulty}
                     </span>
                   </div>
+                  {(current.sourceYear || current.tags?.includes('pyq')) && (
+                    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      <History className="h-3.5 w-3.5" />
+                      {current.sourceYear
+                        ? pyqLabel(examLabel, { year: current.sourceYear, questionNo: current.sourceQuestionNo, paper: current.sourcePaperSubject }, { namePaper: true })
+                        : 'Previous year question'}
+                    </p>
+                  )}
 
                   <div className="mt-4">
                     <BlogContent content={current.stem} />

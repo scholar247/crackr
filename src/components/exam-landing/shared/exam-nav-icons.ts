@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-// One icon and colour per exam section (CBSE and NIMCET keys), shared by the section bar,
+// One icon and colour per exam section (CBSE and NIMCET keys; GATE adds eligibility), shared by the section bar,
 // page headers and "continue" links so a section looks the same everywhere.
 
 export const SECTION_ICONS: Record<string, LucideIcon> = {

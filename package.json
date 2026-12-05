@@ -32,6 +32,7 @@
     "seed:cbse-mind-maps": "tsx --env-file=.env.development scripts/seed/content/cbse-detailed-mind-maps.ts",
     "seed:cbse-10-practice": "tsx --env-file=.env.development scripts/seed/content/cbse-10-practice.ts",
     "seed:cbse-notifications": "tsx --env-file=.env.development scripts/seed/content/cbse-notifications.ts",
+    "seed:gate-test": "tsx --env-file=.env.development scripts/seed/content/gate-test-data.ts",
     "seed:questions-demo": "tsx --env-file=.env.development scripts/seed/questions/nimcet-set-theory.ts"
   },
   "dependencies": {

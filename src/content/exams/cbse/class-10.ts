@@ -2,19 +2,37 @@ import type { CbseBoard, CbseSubjectKey } from './types';
 
 // Editorial content for the CBSE Class 10 landing. Review every academic session.
 
+// Exact match on the slug without its "-class-10" suffix. (A substring match sent
+// "home-science-class-10" to Science and gave Home Science the Science paper pattern.)
+const KEY_BY_SLUG: Record<string, CbseSubjectKey> = {
+  mathematics: 'maths',
+  science: 'science',
+  'social-science': 'social-science',
+  english: 'english',
+};
+
 function subjectKeyFor(slug: string): CbseSubjectKey | null {
-  if (slug.includes('social')) return 'social-science';
-  if (slug.includes('math')) return 'maths';
-  if (slug.includes('science')) return 'science';
-  if (slug.includes('english')) return 'english';
-  return null;
+  return KEY_BY_SLUG[slug.replace(/-class-10$/, '')] ?? null;
 }
 
 export const CBSE_CLASS_10: CbseBoard = {
   examSlug: 'cbse-class-10-board',
   label: 'CBSE Class 10',
   shortLabel: 'Class 10',
+  eyebrow: 'CBSE · Class 10',
   session: '2026–27',
+  sessionLabel: 'Session 2026–27',
+  copy: {
+    examNoun: 'board exam',
+    heroTitle: 'CBSE Class 10 Board Exam',
+    testStyle: 'board-style',
+    patternLabel: 'Paper pattern',
+    questionNoun: 'MCQs',
+    syllabusNote: 'Chapters follow the NCERT textbooks prescribed by CBSE. Always check the official CBSE curriculum for your session for deleted or added topics.',
+    noticesEmpty: 'New CBSE Class 10 circulars, date sheets and results will appear here as soon as CBSE releases them.',
+    papersBlurb: 'Official CBSE sample papers with marking schemes, to read online.',
+    ctaLine: 'Pick the chapter you find hardest and solve ten questions. Small daily wins add up to a strong board result.',
+  },
   /**
    * Expected start of the main (Phase 1) board exam. CBSE hasn't released the 2027 date
    * sheet yet, so this is an estimate based on previous years (mid-February) and is shown

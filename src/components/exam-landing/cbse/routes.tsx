@@ -13,14 +13,18 @@ import { CbseMockTestsPage } from './pages/mock-tests-page';
 import { samplePaperSubpage } from './pages/sample-papers';
 import { mindMapSubpage } from './pages/mind-maps';
 import { subjectHubSubpage } from './pages/subject-hub';
-import { CBSE_SECTIONS, cbsePath } from './paths';
+import { CBSE_SECTIONS, boardPaperWords, cbsePath } from './paths';
 import { cbseMeta } from './seo';
 
 // Landing + inner pages for one CBSE class. Everything class-specific comes from `board`
-// (src/content/exams/cbse/*), so Class 10 and Class 12 share every page and component.
+// (src/content/exams/cbse/*). GATE papers have their own landing (../gate/routes.tsx) that
+// reuses the inner pages below, which is why those stay exam-agnostic.
 export function cbseLanding(board: CbseBoard): ExamLanding {
   const slug = board.examSlug;
   const { label, session } = board;
+  const papers = boardPaperWords(board).Papers.toLowerCase();
+  const q = board.copy.questionNoun;
+  const Q = q === 'MCQs' ? 'MCQs' : 'Questions';
 
   const PAGES: Record<string, ExamSubpage> = {
     syllabus: {
@@ -48,8 +52,8 @@ export function cbseLanding(board: CbseBoard): ExamLanding {
     practice: {
       metadata: cbseMeta(
         cbsePath(slug, 'practice'),
-        `${label} MCQs: Chapter-wise Practice with Solutions`,
-        `Practise ${label} MCQs subject by subject and chapter by chapter, including previous year questions, each with a worked solution. Plus a new question every day.`,
+        `${label} ${Q}: Chapter-wise Practice with Solutions`,
+        `Practise ${label} ${q} subject by subject and chapter by chapter, including previous year questions, each with a worked solution. Plus a new question every day.`,
       ),
       render: async (exam, { userId }) => {
         // The signed-in student's streak, loaded with the page so the calendar renders filled in.
@@ -83,8 +87,8 @@ export function cbseLanding(board: CbseBoard): ExamLanding {
         `Free ${label} board exam ${session} prep: chapter-wise syllabus, interactive mind maps, MCQs with solutions, sample papers, mock tests and the latest CBSE notices.`,
         {
           image: {
-            url: `/api/og/mind-map?${new URLSearchParams({ kind: 'exam', chapter: label, eyebrow: `Session ${session}`, topics: board.coreSubjects.replace(/ and /, ', ').split(', ').join('|') })}`,
-            alt: `${label} board exam preparation: syllabus, mind maps, MCQs and sample papers`,
+            url: `/api/og/mind-map?${new URLSearchParams({ kind: 'exam', chapter: label, eyebrow: board.sessionLabel, topics: board.coreSubjects.replace(/ and /, ', ').split(', ').join('|') })}`,
+            alt: `${board.copy.heroTitle} preparation: syllabus, mind maps, ${q} and ${papers}`,
           },
         },
       ),

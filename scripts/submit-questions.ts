@@ -12,6 +12,11 @@
  *   SEED_API_KEY=xxx API_BASE_URL=https://syllabuzai.com npx tsx scripts/submit-questions.ts questions.json
  *   npx tsx scripts/submit-questions.ts questions.json --dry-run   (validates shape, submits nothing)
  *
+ * Previous-year questions: give each one a `source` — { "year": 2025, "questionNo": 34,
+ * "paperId": "<uuid of the uploaded paper, optional>" }. The paper must belong to one of the
+ * question's exams and be from the same year. Tag each to its chapter (or deeper) in nodeIds
+ * so it shows on that chapter's page and in the paper's chapter breakdown.
+ *
  * API_BASE_URL defaults to http://localhost:3000 (dev). Point it at your production origin
  * and use the production SEED_API_KEY (from .env.production) to publish live.
  */
@@ -32,6 +37,7 @@ interface QuestionPayload {
   nodeIds?: string[];
   examIds: string[];
   status?: 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED' | 'ARCHIVED';
+  source?: { year: number; questionNo?: number | null; paperId?: string | null } | null;
 }
 
 const BATCH_SIZE = 100;

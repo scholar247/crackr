@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowRight, BookOpen, ClipboardCheck, FileStack, FileText, Flame, ListChecks, Network, Target } from 'lucide-react';
 import { LandingSection } from '@/components/exam-landing/shared/section-header';
 import type { CbseBoard } from '@/content/exams/cbse/types';
-import { cbsePath } from './paths';
+import { boardPaperWords, cbsePath } from './paths';
 
 interface Tile {
   href: string;
@@ -29,6 +29,7 @@ export function QuickActions({
 }) {
   const slug = board.examSlug;
   const c = board.shortLabel;
+  const w = boardPaperWords(board);
   const tiles: Tile[] = [
     {
       href: `${cbsePath(slug, 'practice')}#daily`,
@@ -50,7 +51,7 @@ export function QuickActions({
     {
       href: `${cbsePath(slug, 'practice')}#find`,
       icon: <Target className="h-5 w-5" />,
-      title: 'Practice MCQs',
+      title: `Practice ${board.copy.questionNoun === 'MCQs' ? 'MCQs' : 'Questions'}`,
       description: 'Pick a subject, chapter and topic, then practise with worked solutions.',
       meta: counts.mcqs > 0 ? plural(counts.mcqs, 'question') : 'New questions being added',
       gradient: 'from-emerald-500 to-teal-600',
@@ -58,8 +59,8 @@ export function QuickActions({
     {
       href: cbsePath(slug, 'sample-papers'),
       icon: <FileStack className="h-5 w-5" />,
-      title: 'Sample Papers',
-      description: 'Official CBSE sample papers with marking schemes, to read online.',
+      title: w.Papers,
+      description: board.copy.papersBlurb,
       meta: counts.samplePapers > 0 ? plural(counts.samplePapers, 'paper') : 'Coming soon',
       gradient: 'from-sky-500 to-blue-600',
     },
@@ -67,7 +68,7 @@ export function QuickActions({
       href: cbsePath(slug, 'mock-tests'),
       icon: <ClipboardCheck className="h-5 w-5" />,
       title: 'Mock Tests',
-      description: 'Timed board-style tests that show where marks slip away.',
+      description: `Timed ${board.copy.testStyle} tests that show where marks slip away.`,
       meta: counts.mocks > 0 ? `${plural(counts.mocks, 'mock')} ready` : 'Build a custom mock',
       gradient: 'from-fuchsia-500 to-pink-600',
     },
@@ -75,14 +76,14 @@ export function QuickActions({
       href: cbsePath(slug, 'syllabus'),
       icon: <ListChecks className="h-5 w-5" />,
       title: `${c} Syllabus`,
-      description: 'Every subject, chapter and topic for this session.',
+      description: `Every subject, chapter and topic for ${board.sessionLabel}.`,
       meta: `${plural(counts.subjects, 'subject')} · ${plural(counts.chapters, 'chapter')}`,
       gradient: 'from-primary to-violet-600',
     },
     {
       href: cbsePath(slug, 'paper-pattern'),
       icon: <FileText className="h-5 w-5" />,
-      title: 'Paper Pattern',
+      title: board.copy.patternLabel.replace(/ \w/, (m) => m.toUpperCase()),
       description: 'Sections, marks and question types for each subject.',
       meta: 'Section-wise marks',
       gradient: 'from-amber-500 to-orange-600',

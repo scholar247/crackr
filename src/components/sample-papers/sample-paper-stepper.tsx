@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
+import { paperWords, periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
 
 export interface Step {
   label: string;
@@ -75,7 +75,7 @@ export function samplePaperSteps(examSlug: string, cfg: SamplePaperExamConfig, y
     steps: [
       { label: cfg.isBoard ? 'Session' : 'Year', value: year ? periodLabel(cfg, year) : undefined, href: samplePapersPath(examSlug) },
       { label: 'Subject', value: subject?.name, href: year ? samplePapersPath(examSlug, year) : undefined },
-      { label: 'Read paper', value: subject ? 'Paper & marking scheme' : undefined },
+      { label: 'Read paper', value: subject ? `Paper & ${paperWords(cfg).scheme}` : undefined },
     ],
   };
 }

@@ -13,6 +13,7 @@ import { blogsPath } from '@/server/services/blog-browse';
 import { samplePapersPath } from '@/lib/sample-papers';
 import { BOARD_NOTIFICATION_LIMIT, NEW_NOTICE_DAYS, noticeHref } from '@/lib/notifications';
 import type { CbseBoard, CbseSubjectKey } from '@/content/exams/cbse/types';
+import { PYQ_PARAM, yearCounts, type YearCount } from '@/lib/pyq';
 
 export interface LandingExam {
   id: string;
@@ -48,6 +49,12 @@ export interface LandingChapter {
   mindMapTopics: number;
   /** The chapter's hub page (/exams/<exam>/<subject>/<chapter>). */
   hubHref: string;
+  /** Published previous-year questions in the chapter (0 outside the hub pages). */
+  pyqCount: number;
+  /** Years they were asked in, newest first (only PYQs with a recorded year). */
+  pyqYears: YearCount[];
+  /** Practice limited to this chapter's PYQs. */
+  pyqPracticeHref: string;
 }
 
 export interface LandingSubject {
@@ -65,6 +72,9 @@ export interface LandingSubject {
   mindMapsHref: string;
   /** The subject's hub page (/exams/<exam>/<subject>). */
   hubHref: string;
+  /** Published previous-year questions in the subject (0 outside the hub pages). */
+  pyqCount: number;
+  pyqPracticeHref: string;
 }
 
 export interface LandingMock {
@@ -74,11 +84,12 @@ export interface LandingMock {
   kind: 'official' | 'practice';
 }
 
-function practiceHref(examSlug: string, subjectId?: string, chapterId?: string, topicId?: string) {
+function practiceHref(examSlug: string, subjectId?: string, chapterId?: string, topicId?: string, opts: { pyq?: boolean } = {}) {
   const params = new URLSearchParams();
   if (subjectId) params.set('subject', subjectId);
   if (chapterId) params.set('chapter', chapterId);
   if (topicId) params.set('topic', topicId);
+  if (opts.pyq) params.set(PYQ_PARAM, '1');
   const qs = params.toString();
   return `/practice/exams/${examSlug}/questions${qs ? `?${qs}` : ''}`;
 }
@@ -97,16 +108,34 @@ function leafNames(node: SyllabusNode): string[] {
 
 type MindMapSummary = { chapterNodeId: string; topicCount: number };
 
+/** PYQ counts and years per node; empty where a page doesn't show them. */
+interface PyqStats {
+  counts: Map<string, number>;
+  years: Map<string, number[]>;
+}
+const NO_PYQS: PyqStats = { counts: new Map(), years: new Map() };
+
 /** Subjects → chapters → topics with live counts and links (shared by the home, syllabus and hub pages). */
 function buildSubjects(
   exam: LandingExam,
   board: CbseBoard,
   syllabus: SyllabusNode[],
-  { questionCounts, articleCounts, mindMaps }: { questionCounts: Map<string, number>; articleCounts: Map<string, number>; mindMaps: MindMapSummary[] },
+  {
+    questionCounts,
+    articleCounts,
+    mindMaps,
+    pyqs = NO_PYQS,
+  }: { questionCounts: Map<string, number>; articleCounts: Map<string, number>; mindMaps: MindMapSummary[]; pyqs?: PyqStats },
 ): LandingSubject[] {
   const publishedMindMaps = new Set(mindMaps.map((m) => m.chapterNodeId));
   const mindMapTopics = new Map(mindMaps.map((m) => [m.chapterNodeId, m.topicCount]));
-  return syllabus.map((subject) => ({
+  // Configured order first (the tree itself is unordered); unlisted subjects keep their place after.
+  const rank = (slug: string) => {
+    const i = board.subjectOrder?.indexOf(slug) ?? -1;
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const ordered = board.subjectOrder ? [...syllabus].sort((x, y) => rank(x.slug) - rank(y.slug)) : syllabus;
+  return ordered.map((subject) => ({
     id: subject.id,
     slug: subject.slug,
     name: board.shortSubjectName(subject.name),
@@ -118,6 +147,8 @@ function buildSubjects(
     mindMapCount: subject.children.filter((c) => publishedMindMaps.has(c.id)).length,
     mindMapsHref: mindMapsPath(exam.slug, subject.slug),
     hubHref: cbseSubjectPath(exam.slug, subject.slug),
+    pyqCount: pyqs.counts.get(subject.id) ?? 0,
+    pyqPracticeHref: practiceHref(exam.slug, subject.id, undefined, undefined, { pyq: true }),
     chapters: subject.children
       .filter((c) => c.nodeType === 'CHAPTER')
       .map((chapter) => ({
@@ -142,6 +173,9 @@ function buildSubjects(
         mindMapHref: publishedMindMaps.has(chapter.id) ? mindMapsPath(exam.slug, subject.slug, chapter.slug) : null,
         mindMapTopics: mindMapTopics.get(chapter.id) ?? 0,
         hubHref: cbseSubjectPath(exam.slug, subject.slug, chapter.slug),
+        pyqCount: pyqs.counts.get(chapter.id) ?? 0,
+        pyqYears: yearCounts(pyqs.years.get(chapter.id) ?? []),
+        pyqPracticeHref: practiceHref(exam.slug, subject.id, chapter.id, undefined, { pyq: true }),
       })),
   }));
 }
@@ -158,9 +192,15 @@ export const getCbseHubData = cache(async (exam: LandingExam, board: CbseBoard) 
     samplePaperRepository.listPublishedByExam(exam.id),
     mindMapRepository.listPublishedByExam(exam.id),
   ]);
-  const questionCounts = await questionRepository.countPublishedByNodes([...collectIds(syllabus)], exam.id);
+  const nodeIds = [...collectIds(syllabus)];
+  const chapterIds = syllabus.flatMap((s) => s.children.filter((c) => c.nodeType === 'CHAPTER').map((c) => c.id));
+  const [questionCounts, pyqCounts, pyqYears] = await Promise.all([
+    questionRepository.countPublishedByNodes(nodeIds, exam.id),
+    questionRepository.countPublishedByNodes(nodeIds, exam.id, { pyqOnly: true }),
+    questionRepository.pyqYearsByNodes(chapterIds, exam.id),
+  ]);
   return {
-    subjects: buildSubjects(exam, board, syllabus, { questionCounts, articleCounts, mindMaps }),
+    subjects: buildSubjects(exam, board, syllabus, { questionCounts, articleCounts, mindMaps, pyqs: { counts: pyqCounts, years: pyqYears } }),
     samplePapers,
     links: { practice: practiceHref(exam.slug) },
   };

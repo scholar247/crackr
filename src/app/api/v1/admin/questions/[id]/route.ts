@@ -3,6 +3,7 @@ import { questionRepository } from '@/server/repositories/question.repository';
 import { UpdateQuestionSchema } from '@/schemas/question.schema';
 import { isAdmin } from '@/lib/roles';
 import { apiError, apiSuccess, parseContentId } from '@/lib/utils';
+import { checkPyqSource } from '@/server/services/pyq';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireAuth('TEACHER');
@@ -37,6 +38,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const parsed = UpdateQuestionSchema.safeParse(await req.json());
   if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid input', 400);
+  // The paper is checked against the exams the question will have after this update.
+  const sourceError = await checkPyqSource(parsed.data.source, parsed.data.examIds ?? existing.exams.map((e) => e.examId));
+  if (sourceError) return apiError(sourceError, 400);
 
   const editorId = isServiceKey ? null : session!.user.id;
   const updated = await questionRepository.update(questionId, parsed.data, editorId);

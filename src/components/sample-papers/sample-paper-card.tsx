@@ -14,7 +14,7 @@ export interface SubjectCardPaper {
 }
 
 /** Step 2: one subject. The whole card links to that subject's paper page. */
-export function SamplePaperCard({ examSlug, paper }: { examSlug: string; paper: SubjectCardPaper }) {
+export function SamplePaperCard({ examSlug, paper, schemeLabel = 'marking scheme' }: { examSlug: string; paper: SubjectCardPaper; schemeLabel?: string }) {
   return (
     <Link
       href={samplePapersPath(examSlug, paper.year, paper.subjectSlug)}
@@ -28,7 +28,7 @@ export function SamplePaperCard({ examSlug, paper }: { examSlug: string; paper: 
         <span className="text-body-sm mt-0.5 flex items-center gap-1.5 text-muted-foreground">
           {paper.hasMarkingScheme ? (
             <>
-              <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-secondary" /> Paper + marking scheme
+              <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-secondary" /> Paper + {schemeLabel}
             </>
           ) : (
             'Question paper'

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Check, Eye, Pencil, Plus, Save, Upload, X } from 'lucide-react';
+import { Check, Eye, History, Pencil, Plus, Save, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,11 +11,22 @@ import { Badge } from '@/components/ui/badge';
 import { BlogContent } from '@/components/blog/blog-content';
 import { AuthorByline } from '@/components/blog/author-byline';
 import { cn } from '@/lib/utils';
+import { LEGACY_PYQ_TAG, PYQ_MIN_YEAR } from '@/lib/pyq';
 
 interface ExamOption {
   id: string;
   name: string;
 }
+
+/** An uploaded paper a PYQ can be linked to. */
+interface PaperOption {
+  id: string;
+  examId: string;
+  year: number;
+  subject: string;
+}
+
+const NO_PAPER = 'none';
 
 interface SyllabusNode {
   id: string;
@@ -43,6 +54,9 @@ export interface QuestionFormInitial {
   exams: { examId: string }[];
   author: { name: string | null; image: string | null } | null;
   updatedAt: string;
+  sourceYear: number | null;
+  sourcePaperId: string | null;
+  sourceQuestionNo: number | null;
 }
 
 const DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'] as const;
@@ -72,11 +86,13 @@ function findPath(nodes: SyllabusNode[], targetId: string, path: SyllabusNode[] 
 export function QuestionForm({
   mode,
   examOptions,
+  paperOptions,
   canPublish,
   initial,
 }: {
   mode: 'create' | 'edit';
   examOptions: ExamOption[];
+  paperOptions: PaperOption[];
   canPublish: boolean;
   initial?: QuestionFormInitial;
 }) {
@@ -101,6 +117,12 @@ export function QuestionForm({
   const [options, setOptions] = useState<OptionRow[]>(initial?.optionsJson ?? emptyOptions());
   const [explanation, setExplanation] = useState(initial?.explanation ?? '');
   const [previewMode, setPreviewMode] = useState(false);
+
+  // Previous-year question: where it was asked. Year as text so the field can be cleared.
+  const [isPyq, setIsPyq] = useState(initial?.sourceYear != null);
+  const [pyqYear, setPyqYear] = useState(initial?.sourceYear ? String(initial.sourceYear) : '');
+  const [pyqPaperId, setPyqPaperId] = useState(initial?.sourcePaperId ?? NO_PAPER);
+  const [pyqQuestionNo, setPyqQuestionNo] = useState(initial?.sourceQuestionNo ? String(initial.sourceQuestionNo) : '');
 
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -138,6 +160,12 @@ export function QuestionForm({
   const subtopics = useMemo(() => topics.find((t) => t.id === topicId)?.children ?? [], [topics, topicId]);
 
   const leafNodeId = subtopicId || topicId || chapterId || subjectId || undefined;
+
+  // Papers of this question's exams from the chosen year (a 2025 PYQ links to a 2025 paper).
+  const selectedExamIds = useMemo(() => new Set([categoryExamId, ...additionalExamIds].filter(Boolean)), [categoryExamId, additionalExamIds]);
+  const examName = (id: string) => examOptions.find((e) => e.id === id)?.name ?? '';
+  const yearPapers = paperOptions.filter((p) => selectedExamIds.has(p.examId) && String(p.year) === pyqYear);
+  const paperForSubmit = yearPapers.some((p) => p.id === pyqPaperId) ? pyqPaperId : null;
 
   function toggleCorrect(key: string) {
     setOptions((prev) => prev.map((o) => ({ ...o, isCorrect: o.key === key })));
@@ -181,6 +209,8 @@ export function QuestionForm({
       tags: tags.length ? tags : undefined,
       nodeId: leafNodeId,
       examIds,
+      // null makes an edited question an ordinary one again.
+      source: isPyq ? { year: Number(pyqYear), paperId: paperForSubmit, questionNo: pyqQuestionNo ? Number(pyqQuestionNo) : null } : null,
     };
   }
 
@@ -189,6 +219,13 @@ export function QuestionForm({
     if (!stem.trim()) return toast.error('Question text is required.');
     if (options.some((o) => !o.text.trim())) return toast.error('All answer options need text.');
     if (!options.some((o) => o.isCorrect)) return toast.error('Mark one option as the correct answer.');
+    if (isPyq) {
+      const year = Number(pyqYear);
+      if (!Number.isInteger(year) || year < PYQ_MIN_YEAR || year > new Date().getFullYear() + 1) return toast.error('Enter the year this question was asked.');
+      if (pyqQuestionNo && !(Number.isInteger(Number(pyqQuestionNo)) && Number(pyqQuestionNo) >= 1 && Number(pyqQuestionNo) <= 500)) {
+        return toast.error('Question number must be between 1 and 500.');
+      }
+    }
 
     setSaving(true);
     try {
@@ -383,6 +420,65 @@ export function QuestionForm({
                   ))}
                 </div>
               </Field>
+
+              <div className="rounded-lg border border-border p-3">
+                <label className="flex cursor-pointer items-center gap-2 text-body-sm font-medium text-foreground">
+                  <input type="checkbox" checked={isPyq} onChange={(e) => setIsPyq(e.target.checked)} className="h-4 w-4 accent-primary" />
+                  <History className="h-4 w-4 text-muted-foreground" /> Previous year question (PYQ)
+                </label>
+                {isPyq && (
+                  <div className="mt-3 space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Year asked">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={PYQ_MIN_YEAR}
+                          max={new Date().getFullYear() + 1}
+                          value={pyqYear}
+                          onChange={(e) => setPyqYear(e.target.value)}
+                          placeholder="2025"
+                          className="text-body-sm h-9 w-full rounded-md border border-input bg-background px-3 text-foreground"
+                        />
+                      </Field>
+                      <Field label="Question no.">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={500}
+                          value={pyqQuestionNo}
+                          onChange={(e) => setPyqQuestionNo(e.target.value)}
+                          placeholder="Optional"
+                          className="text-body-sm h-9 w-full rounded-md border border-input bg-background px-3 text-foreground"
+                        />
+                      </Field>
+                    </div>
+                    <Field label="From paper">
+                      <Select value={paperForSubmit ?? NO_PAPER} onValueChange={setPyqPaperId} disabled={yearPapers.length === 0}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NO_PAPER}>{yearPapers.length === 0 ? 'No paper uploaded for this year' : 'Not linked to a paper'}</SelectItem>
+                          {yearPapers.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.subject}
+                              {selectedExamIds.size > 1 ? ` — ${examName(p.examId)}` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <p className="text-body-sm text-muted-foreground">
+                      Shown as the question&apos;s source, counted on its chapter page, and listed on the paper&apos;s page when linked.
+                    </p>
+                  </div>
+                )}
+                {!isPyq && tags.includes(LEGACY_PYQ_TAG) && (
+                  <p className="text-body-sm mt-2 text-muted-foreground">Tagged &ldquo;pyq&rdquo;: tick this and add the year so it shows when it was asked.</p>
+                )}
+              </div>
 
               <Field label="Tags">
                 <div className="flex flex-wrap gap-1.5 rounded-lg border border-input bg-background p-2">

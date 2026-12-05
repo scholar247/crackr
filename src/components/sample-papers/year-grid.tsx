@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, FileCheck2, FileText } from 'lucide-react';
-import { examEvent, periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
+import { examEvent, paperWords, periodLabel, samplePapersPath, type SamplePaperExamConfig } from '@/lib/sample-papers';
 import type { PublicSamplePaper } from '@/server/repositories/sample-paper.repository';
 import { cn } from '@/lib/utils';
 
@@ -56,11 +56,11 @@ export function YearGrid({ examSlug, cfg, years }: { examSlug: string; cfg: Samp
               <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
                 <span className="text-body-sm flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5" /> {y.subjects} subject{y.subjects === 1 ? '' : 's'}
+                    <FileText className="h-3.5 w-3.5" /> {y.subjects} {cfg.kind === 'previous-year' ? 'paper' : 'subject'}{y.subjects === 1 ? '' : 's'}
                   </span>
                   {y.schemes > 0 && (
                     <span className="flex items-center gap-1.5">
-                      <FileCheck2 className="h-3.5 w-3.5 text-secondary" /> {y.schemes} marking scheme{y.schemes === 1 ? '' : 's'}
+                      <FileCheck2 className="h-3.5 w-3.5 text-secondary" /> {y.schemes} {paperWords(cfg).scheme}{y.schemes === 1 ? '' : 's'}
                     </span>
                   )}
                 </span>

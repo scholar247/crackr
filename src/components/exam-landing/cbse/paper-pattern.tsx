@@ -22,7 +22,7 @@ export function PatternHighlights({ board }: { board: CbseBoard }) {
 // pattern data are skipped rather than shown with made-up numbers.
 export function SubjectPatterns({ board, subjects }: { board: CbseBoard; subjects: LandingSubject[] }) {
   const withPattern = subjects.flatMap((s) => {
-    const pattern = s.key ? board.patterns[s.key] : undefined;
+    const pattern = s.key ? board.patterns?.[s.key] : undefined;
     return pattern ? [{ subject: s, pattern }] : [];
   });
 

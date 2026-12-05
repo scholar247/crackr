@@ -9,7 +9,7 @@ import { DownloadButton } from './download-button';
 
 // Question paper / marking scheme switcher with a download button for whichever is open.
 // Radix unmounts the inactive tab, so only the PDF being read is fetched.
-export function PaperDocumentTabs({ paperId, title, hasMarkingScheme }: { paperId: string; title: string; hasMarkingScheme: boolean }) {
+export function PaperDocumentTabs({ paperId, title, hasMarkingScheme, schemeLabel = 'marking scheme' }: { paperId: string; title: string; hasMarkingScheme: boolean; schemeLabel?: string }) {
   const [doc, setDoc] = useState<SamplePaperDoc>('paper');
 
   return (
@@ -20,17 +20,17 @@ export function PaperDocumentTabs({ paperId, title, hasMarkingScheme }: { paperI
             <FileText className="h-4 w-4" /> Question paper
           </TabsTrigger>
           <TabsTrigger value="scheme" className="gap-1.5 px-4 py-2" disabled={!hasMarkingScheme}>
-            <FileCheck2 className="h-4 w-4" /> Marking scheme
+            <FileCheck2 className="h-4 w-4" /> {schemeLabel.charAt(0).toUpperCase() + schemeLabel.slice(1)}
           </TabsTrigger>
         </TabsList>
-        <DownloadButton paperId={paperId} doc={doc} />
+        <DownloadButton paperId={paperId} doc={doc} schemeLabel={schemeLabel} />
       </div>
       <TabsContent value="paper" className="mt-4">
         <PdfViewer src={samplePaperFileUrl(paperId, 'paper')} title={`${title} question paper`} />
       </TabsContent>
       {hasMarkingScheme && (
         <TabsContent value="scheme" className="mt-4">
-          <PdfViewer src={samplePaperFileUrl(paperId, 'scheme')} title={`${title} marking scheme`} />
+          <PdfViewer src={samplePaperFileUrl(paperId, 'scheme')} title={`${title} ${schemeLabel}`} />
         </TabsContent>
       )}
     </Tabs>

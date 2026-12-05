@@ -87,6 +87,14 @@ async function listEligibleExams() {
   return db.select({ id: exams.id, name: exams.name, slug: exams.slug }).from(exams).where(isListedExam()).orderBy(asc(exams.name));
 }
 
+/** Every paper, published or not, as a short list for the question form's PYQ picker. */
+async function listForPicker(): Promise<{ id: string; examId: string; year: number; subject: string }[]> {
+  return db
+    .select({ id: samplePapers.id, examId: samplePapers.examId, year: samplePapers.year, subject: samplePapers.subject })
+    .from(samplePapers)
+    .orderBy(desc(samplePapers.year), asc(samplePapers.subject));
+}
+
 async function findById(id: string) {
   const [row] = await db.select().from(samplePapers).where(eq(samplePapers.id, id)).limit(1);
   return row ?? null;
@@ -132,6 +140,7 @@ export const samplePaperRepository = {
   listExamsWithPublished,
   listAll,
   listEligibleExams,
+  listForPicker,
   findById,
   create,
   update,

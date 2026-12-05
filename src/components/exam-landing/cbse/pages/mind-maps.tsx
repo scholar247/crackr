@@ -20,7 +20,7 @@ import { CbsePageShell } from '../page-shell';
 import { cbsePath } from '../paths';
 import { absoluteUrl, cbseMeta, ORGANIZATION, collectionPageJsonLd } from '../seo';
 
-// CBSE chapter mind maps: /exams/{slug}/mind-maps[/{subject}[/{chapter}]]. Only published
+// Chapter mind maps (CBSE classes, GATE papers): /exams/{slug}/mind-maps[/{subject}[/{chapter}]]. Only published
 // maps are listed or rendered; everything shown is either curriculum data (chapter, topic
 // and subtopic names), live counts, or editor-written text that went through the publish
 // workflow — nothing is generated beyond restating those names.
@@ -52,7 +52,7 @@ function HubPage({ board, index }: { board: CbseBoard; index: Index }) {
     <CbsePageShell
       board={board}
       current="mind-maps"
-      eyebrow={`CBSE · ${c} · Visual revision`}
+      eyebrow={`${board.eyebrow} · Visual revision`}
       title={`${board.label} Mind Maps: Chapter-wise Visual Revision`}
       intro={
         total > 0
@@ -101,7 +101,7 @@ function SubjectPage({ board, entry }: { board: CbseBoard; entry: Index[number] 
       board={board}
       current="mind-maps"
       crumbs={[{ label: subject }]}
-      eyebrow={`CBSE · ${c} · ${subject}`}
+      eyebrow={`${board.eyebrow} · ${subject}`}
       title={`${c} ${subject} Mind Maps`}
       intro={`Chapter-wise interactive mind maps for ${board.label} ${subject}: ${listFormat.format(entry.chapters.map((ch) => ch.name).slice(0, 5))}${entry.chapters.length > 5 ? ' and more' : ''}. Open a chapter to explore its topics and subtopics, then practise each one.`}
     >
@@ -116,7 +116,7 @@ function SubjectPage({ board, entry }: { board: CbseBoard; entry: Index[number] 
           {[
             { href: cbseSubjectPath(board.examSlug, entry.subject.slug), label: `All ${c} ${subject} chapters` },
             { href: `${cbsePath(board.examSlug, 'syllabus')}#syllabus-${entry.subject.slug}`, label: `${c} ${subject} syllabus` },
-            { href: cbsePath(board.examSlug, 'practice'), label: `${c} ${subject} MCQs` },
+            { href: cbsePath(board.examSlug, 'practice'), label: `${c} ${subject} ${board.copy.questionNoun}` },
             { href: cbsePath(board.examSlug, 'notes'), label: `${c} notes` },
           ].map((l) => (
             <li key={l.href}>
@@ -207,7 +207,7 @@ function ChapterPage({ board, data }: { board: CbseBoard; data: ChapterMindMap }
       board={board}
       current="mind-maps"
       crumbs={[{ label: subject, href: mindMapsPath(board.examSlug, data.subject.slug) }, { label: data.chapter.name }]}
-      eyebrow={`CBSE · ${c} · ${subject}`}
+      eyebrow={`${board.eyebrow} · ${subject}`}
       title={title}
       intro={intro}
       compact
@@ -216,7 +216,7 @@ function ChapterPage({ board, data }: { board: CbseBoard; data: ChapterMindMap }
     >
       <section id={MIND_MAP_ANCHOR} aria-label={`${data.chapter.name} interactive mind map`} className="scroll-mt-32">
         <MindMap
-          title={{ eyebrow: `CBSE ${c}`, subject, chapter: data.chapter.name }}
+          title={{ eyebrow: board.label, subject, chapter: data.chapter.name }}
           nodes={topics}
           resources={data.resources}
           storageKey={`mindmap-explored:${board.examSlug}:${data.chapter.id}`}
@@ -303,7 +303,7 @@ function ChapterPage({ board, data }: { board: CbseBoard; data: ChapterMindMap }
               </li>
             </ul>
             <Link href={cr.practiceHref ?? cbsePath(board.examSlug, 'practice')} className="mt-4 flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-              {cr.practiceHref ? `Practise ${data.chapter.name}` : `Practise ${c} MCQs`} <ArrowRight className="h-4 w-4" aria-hidden />
+              {cr.practiceHref ? `Practise ${data.chapter.name}` : `Practise ${c} ${board.copy.questionNoun}`} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>
         </aside>
@@ -364,7 +364,7 @@ function ChapterPage({ board, data }: { board: CbseBoard; data: ChapterMindMap }
           description: intro,
           url: absoluteUrl(path),
           learningResourceType: 'Mind map',
-          educationalLevel: `CBSE ${c}`,
+          educationalLevel: board.label,
           inLanguage: 'en-IN',
           isAccessibleForFree: true,
           teaches: topics.map((t) => t.label),
@@ -443,7 +443,7 @@ export function mindMapSubpage(board: CbseBoard, rest: string[]): ExamSubpage | 
           {
             type: 'article',
             image: {
-              url: `/api/og/mind-map?${new URLSearchParams({ chapter: data.chapter.name, subject, eyebrow: `CBSE ${c}`, topics: topics.slice(0, 6).join('|') })}`,
+              url: `/api/og/mind-map?${new URLSearchParams({ chapter: data.chapter.name, subject, eyebrow: board.label, topics: topics.slice(0, 6).join('|') })}`,
               alt: `${data.chapter.name} mind map: ${listFormat.format(topics.slice(0, 4))}`,
             },
           },

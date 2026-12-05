@@ -332,10 +332,11 @@ export function validateFlatTree(rows: FlatMindMapNode[], allowedCurriculumIds: 
 }
 
 /**
- * Exams with mind maps (the CBSE boards). Only the exam list is fixed here — subjects and
+ * Exams with mind maps and subject/chapter hubs (the CBSE boards and GATE papers — the
+ * exams in content/exams/boards.ts). Only the exam list is fixed here — subjects and
  * chapters are always read from the curriculum.
  */
-export const MIND_MAP_EXAM_SLUGS = ['cbse-class-10-board', 'cbse-class-12-board'] as const;
+export const MIND_MAP_EXAM_SLUGS = ['cbse-class-10-board', 'cbse-class-12-board', 'gate-cse', 'gate-ece'] as const;
 
 export function isMindMapExam(slug: string): boolean {
   return (MIND_MAP_EXAM_SLUGS as readonly string[]).includes(slug);

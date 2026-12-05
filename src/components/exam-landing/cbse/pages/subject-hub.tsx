@@ -8,6 +8,9 @@ import type { LandingExam, LandingSubject, CbseHubData } from '@/server/services
 import { getCbseHubData } from '@/server/services/exam-landing/cbse';
 import { loadChapterMindMap } from '@/server/services/mind-maps';
 import { articleRepository } from '@/server/repositories/article.repository';
+import { questionRepository, type PublishedPyq } from '@/server/repositories/question.repository';
+import { askedInSentence } from '@/lib/pyq';
+import { PyqSection } from '../pyq-section';
 import { NotesGrid } from '../study-notes';
 import { PageSection } from '@/components/exam-landing/shared/exam-page-shell';
 import { FaqSection } from '@/components/exam-landing/shared/faq-section';
@@ -18,7 +21,7 @@ import { MIND_MAP_ANCHOR, mindMapFocusHref, subjectSegment, type MindMapTreeNode
 import { samplePapersPath } from '@/lib/sample-papers';
 import { cn } from '@/lib/utils';
 import { CbsePageShell } from '../page-shell';
-import { cbsePath } from '../paths';
+import { boardPaperPeriod, boardPaperWords, cbsePath } from '../paths';
 import { absoluteUrl, cbseMeta, collectionPageJsonLd } from '../seo';
 import { SubjectIcon, subjectTone } from '../subject-icon';
 
@@ -36,8 +39,13 @@ function findSubject(data: CbseHubData, segment: string) {
   return data.subjects.find((s) => subjectSegment(s.slug) === segment && s.chapters.length > 0) ?? null;
 }
 
-/** This subject's sample papers (paper subjects can be "mathematics-standard", "english-core"…). */
-function subjectPapers(data: CbseHubData, subject: LandingSubject) {
+/**
+ * This subject's papers (paper subjects can be "mathematics-standard", "english-core"…). An
+ * exam with one paper for everything (GATE) lists every paper, since each covers every subject.
+ */
+function subjectPapers(board: CbseBoard, data: CbseHubData, subject: LandingSubject) {
+  if (board.hidePyqs) return [];
+  if (board.examPattern) return data.samplePapers;
   const seg = subjectSegment(subject.slug);
   return data.samplePapers.filter((p) => p.subjectSlug === seg || p.subjectSlug.startsWith(`${seg}-`));
 }
@@ -119,8 +127,11 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
   const slug = board.examSlug;
   const c = board.shortLabel;
   const tone = subjectTone(subject.key);
-  const papers = subjectPapers(data, subject);
-  const pattern = subject.key ? board.patterns[subject.key] : undefined;
+  const papers = subjectPapers(board, data, subject);
+  const pattern = subject.key ? board.patterns?.[subject.key] : undefined;
+  const w = boardPaperWords(board);
+  const q = board.copy.questionNoun;
+  const qUnit = q === 'MCQs' ? 'MCQ' : 'question';
   const topicTotal = subject.chapters.reduce((n, ch) => n + ch.topics.length, 0);
   const siblings = data.subjects.filter((s) => s.id !== subject.id && s.chapters.length > 0);
   const title = `${board.label} ${subject.name}`;
@@ -134,36 +145,47 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
       question: `What is the ${c} ${subject.name} paper pattern?`,
       answer: `The ${subject.name} board paper is ${pattern.theoryMarks} marks (${pattern.durationHours} hours), with ${pattern.internalMarks} marks of ${pattern.internalLabel}. It has ${plural(pattern.sections.length, 'section')}: ${listFormat.format(pattern.sections.map((s) => `${s.name} (${s.marks} marks)`))}.`,
     },
+    board.examPattern && {
+      question: `How is ${subject.name} examined in ${board.label}?`,
+      answer: `${board.label} is a single ${board.examPattern.durationHours}-hour paper of ${board.examPattern.totalQuestions} questions. ${subject.name} questions sit in the ${board.examPattern.sections[board.examPattern.sections.length - 1].name} section, as 1-mark and 2-mark MCQ, MSQ and numerical answer questions; only wrong MCQs lose marks.`,
+    },
     subject.mindMapCount > 0 && {
       question: `Are there mind maps for ${c} ${subject.name}?`,
       answer: `Yes — ${plural(subject.mindMapCount, 'chapter')} of ${c} ${subject.name} have interactive mind maps with a quiz mode and flashcards for quick revision.`,
     },
-    papers.length > 0 && {
-      question: `Where can I find ${c} ${subject.name} sample papers?`,
-      answer: `Official CBSE ${subject.name} sample papers with marking schemes are available to read online for ${listFormat.format([...new Set(papers.map((p) => `${p.year - 1}–${String(p.year).slice(2)}`))])}.`,
-    },
+    papers.length > 0 &&
+      (board.examPattern
+        ? {
+            question: `Where can I find ${board.label} previous year papers?`,
+            answer: `Official ${board.label} question papers with answer keys are available to read online for ${listFormat.format([...new Set(papers.map((p) => boardPaperPeriod(board, p.year)))])}. Every paper includes ${subject.name} questions.`,
+          }
+        : {
+            question: `Where can I find ${c} ${subject.name} sample papers?`,
+            answer: `Official CBSE ${subject.name} sample papers with marking schemes are available to read online for ${listFormat.format([...new Set(papers.map((p) => boardPaperPeriod(board, p.year)))])}.`,
+          }),
   ].filter((f): f is { question: string; answer: string } => !!f);
 
   return (
     <CbsePageShell
       board={board}
       crumbs={[{ label: subject.name }]}
-      eyebrow={`CBSE · ${c} · Session ${board.session}`}
+      eyebrow={`${board.eyebrow} · ${board.sessionLabel}`}
       title={title}
       intro={
         <>
           All {plural(subject.chapters.length, 'chapter')}
           {topicTotal > 0 ? ` and ${plural(topicTotal, 'topic')}` : ''} of {c} {subject.name} in one place — with
           {subject.mindMapCount > 0 ? ` interactive mind maps for ${plural(subject.mindMapCount, 'chapter')},` : ''} practice questions
-          {papers.length > 0 ? ', official sample papers' : ''} and the paper pattern.
+          {papers.length > 0 ? `, official ${w.Papers.toLowerCase()}` : ''} and the {board.copy.patternLabel.toLowerCase()}.
         </>
       }
       actions={
         <nav aria-label={`${subject.name} resources`} className="flex flex-wrap gap-2">
-          <QuickLink href={subject.questionCount > 0 ? subject.practiceHref : data.links.practice} icon={<Target className="h-4 w-4" />} label={subject.questionCount > 0 ? `Practise ${plural(subject.questionCount, 'MCQ')}` : 'Practise MCQs'} primary />
+          <QuickLink href={subject.questionCount > 0 ? subject.practiceHref : data.links.practice} icon={<Target className="h-4 w-4" />} label={subject.questionCount > 0 ? `Practise ${plural(subject.questionCount, qUnit)}` : `Practise ${q}`} primary />
           {subject.mindMapCount > 0 && <QuickLink href={subject.mindMapsHref} icon={<Network className="h-4 w-4" />} label="Mind maps" />}
-          {papers.length > 0 && <QuickLink href="#sample-papers" icon={<FileStack className="h-4 w-4" />} label="Sample papers" />}
+          {papers.length > 0 && <QuickLink href="#sample-papers" icon={<FileStack className="h-4 w-4" />} label={w.short} />}
           {pattern && <QuickLink href="#pattern" icon={<FileText className="h-4 w-4" />} label="Paper pattern" />}
+          {board.examPattern && <QuickLink href={cbsePath(slug, 'paper-pattern')} icon={<FileText className="h-4 w-4" />} label={board.copy.patternLabel} />}
           {subject.articleCount > 0 && <QuickLink href={subject.notesHref} icon={<BookOpen className="h-4 w-4" />} label="Notes" />}
         </nav>
       }
@@ -181,7 +203,8 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
               [subject.chapters.length, 'Chapters'],
               [topicTotal, 'Topics'],
               [subject.mindMapCount, 'Mind maps'],
-              [papers.length, 'Sample papers'],
+              [subject.pyqCount, 'PYQs'],
+              [papers.length, w.short],
             ]
               .filter(([n]) => (n as number) > 0)
               .map(([n, label]) => (
@@ -209,10 +232,11 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
                       </Link>
                     </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {[ch.topics.length > 0 && plural(ch.topics.length, 'topic'), ch.questionCount > 0 && plural(ch.questionCount, 'MCQ'), ch.mindMapHref && 'mind map', ch.articleCount > 0 && 'notes']
+                      {[ch.topics.length > 0 && plural(ch.topics.length, 'topic'), ch.questionCount > 0 && plural(ch.questionCount, qUnit), ch.pyqCount > 0 && `${ch.pyqCount} PYQ${ch.pyqCount === 1 ? '' : 's'}`, ch.mindMapHref && 'mind map', ch.articleCount > 0 && 'notes']
                         .filter(Boolean)
                         .join(' · ') || 'Topics being added'}
                     </p>
+                    {ch.pyqYears.length > 0 && <p className="mt-0.5 text-xs font-medium text-primary">{askedInSentence(ch.pyqYears, 3)}</p>}
                   </div>
                 </div>
                 {ch.topics.length > 0 && (
@@ -246,7 +270,7 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
         </ol>
       </PageSection>
 
-      <SamplePapersSection board={board} subject={subject} papers={papers} />
+      {!board.hidePyqs && <SamplePapersSection board={board} subject={subject} papers={papers} />}
 
       <NotesSection board={board} notes={notes} names={{ subject: subject.name }} hrefs={{ subject: subject.notesHref }} practiceHref={subject.questionCount > 0 ? subject.practiceHref : data.links.practice} />
 
@@ -311,11 +335,8 @@ function SubjectPage({ board, data, subject, notes }: { board: CbseBoard; data: 
   );
 }
 
-/** A session label like "2026–27" for a paper's exam year (2027). */
-const sessionLabel = (year: number) => `${year - 1}–${String(year).slice(2)}`;
-
 /**
- * The subject's official CBSE sample papers, newest session first. Each card opens the paper
+ * The subject's official papers (CBSE sample papers, or every GATE paper), newest first. Each card opens the paper
  * reader (paper + marking scheme); variants such as Mathematics Standard / Basic appear as
  * separate cards. With none published yet it says so and links to all papers.
  */
@@ -323,21 +344,29 @@ function SamplePapersSection({ board, subject, papers }: { board: CbseBoard; sub
   const slug = board.examSlug;
   const c = board.shortLabel;
   const sessions = [...new Set(papers.map((p) => p.year))];
+  const w = boardPaperWords(board);
+  const wholeExam = !!board.examPattern;
 
   return (
     <PageSection
       id="sample-papers"
-      title={`${c} ${subject.name} sample papers`}
-      description="Official CBSE sample question papers with marking schemes — read online, then check your answers."
+      title={wholeExam ? `${c} ${w.Papers.toLowerCase()}` : `${c} ${subject.name} sample papers`}
+      description={
+        wholeExam
+          ? `Every ${board.label} paper has ${subject.name} questions. Read past papers online, then check your answers against the ${w.scheme}.`
+          : 'Official CBSE sample question papers with marking schemes — read online, then check your answers.'
+      }
       action={
         <Link href={samplePapersPath(slug)} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          All {c} sample papers <ArrowRight className="h-3.5 w-3.5" />
+          All {c} {w.Papers.toLowerCase()} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
     >
       {papers.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-border p-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">{subject.name} sample papers for this session will appear here as soon as CBSE releases them.</p>
+          <p className="text-sm text-muted-foreground">
+            {wholeExam ? `${board.label} ${w.Papers.toLowerCase()} will appear here as they are added.` : `${subject.name} sample papers for this session will appear here as soon as CBSE releases them.`}
+          </p>
           <Link href={samplePapersPath(slug)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-semibold hover:border-primary/40">
             <FileStack className="h-4 w-4" /> Browse all papers
           </Link>
@@ -347,7 +376,7 @@ function SamplePapersSection({ board, subject, papers }: { board: CbseBoard; sub
           {sessions.map((year, i) => (
             <div key={year}>
               <p className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-foreground">
-                Session {sessionLabel(year)}
+                {wholeExam ? board.label : 'Session'} {boardPaperPeriod(board, year)}
                 {i === 0 && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 uppercase dark:text-emerald-300">Latest</span>}
               </p>
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -366,12 +395,14 @@ function SamplePapersSection({ board, subject, papers }: { board: CbseBoard; sub
                           </span>
                           <span className="min-w-0">
                             <span className="block font-semibold text-foreground group-hover:text-primary">{p.subject}</span>
-                            <span className="block text-xs text-muted-foreground">CBSE sample paper · {sessionLabel(p.year)}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {wholeExam ? `${board.label} question paper` : 'CBSE sample paper'} · {boardPaperPeriod(board, p.year)}
+                            </span>
                           </span>
                         </span>
                         <span className="mt-3 flex flex-wrap gap-1.5">
                           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Question paper</span>
-                          {p.hasMarkingScheme && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Marking scheme</span>}
+                          {p.hasMarkingScheme && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">{w.Scheme.charAt(0) + w.Scheme.slice(1).toLowerCase()}</span>}
                         </span>
                         <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-primary">
                           Read paper <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -407,7 +438,23 @@ function QuickLink({ href, icon, label, primary }: { href: string; icon: React.R
 
 type ChapterMap = Awaited<ReturnType<typeof loadChapterMindMap>>;
 
-function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board: CbseBoard; data: CbseHubData; subject: LandingSubject; chapterSlug: string; map: ChapterMap; notes: NotesBlock }) {
+function ChapterPage({
+  board,
+  data,
+  subject,
+  chapterSlug,
+  map,
+  notes,
+  pyqs,
+}: {
+  board: CbseBoard;
+  data: CbseHubData;
+  subject: LandingSubject;
+  chapterSlug: string;
+  map: ChapterMap;
+  notes: NotesBlock;
+  pyqs: PublishedPyq[];
+}) {
   const slug = board.examSlug;
   const c = board.shortLabel;
   const tone = subjectTone(subject.key);
@@ -415,7 +462,10 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
   const chapter = subject.chapters[index];
   const prev = index > 0 ? subject.chapters[index - 1] : null;
   const next = index < subject.chapters.length - 1 ? subject.chapters[index + 1] : null;
-  const papers = subjectPapers(data, subject);
+  const papers = subjectPapers(board, data, subject);
+  const w = boardPaperWords(board);
+  const q = board.copy.questionNoun;
+  const qUnit = q === 'MCQs' ? 'MCQ' : 'question';
   const mapNodes = map?.snapshot.nodes ?? [];
 
   // Topics: the curriculum's when it has them (they deep-link into the map); otherwise the
@@ -432,13 +482,17 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
       question: `What topics are in ${c} ${subject.name} ${chapter.name}?`,
       answer: `${chapter.name} covers ${plural(topics.length, 'topic')}: ${listFormat.format(topics.map((t) => t.name))}.`,
     },
+    chapter.pyqYears.length > 0 && {
+      question: `Has ${chapter.name} been asked in previous ${c} papers?`,
+      answer: `Yes. ${askedInSentence(chapter.pyqYears, 6)}, with ${plural(chapter.pyqCount, 'question')} in all. Practise them on their own from this page.`,
+    },
     chapter.mindMapHref && {
       question: `Is there a mind map for ${chapter.name}?`,
       answer: `Yes — the interactive ${chapter.name} mind map lays out every topic and key point. Open one topic at a time, use Quiz me to test your recall, or revise with flashcards.`,
     },
     {
-      question: `How should I revise ${chapter.name} for the ${c} board exam?`,
-      answer: `Go through the topics in order, then revise the key points${chapter.mindMapHref ? ' on the mind map' : ''}. ${chapter.questionCount > 0 ? `Practise the ${plural(chapter.questionCount, 'MCQ')} for this chapter` : `Practise ${subject.name} questions`}${papers.length ? ' and finish with a CBSE sample paper' : ''}.`,
+      question: `How should I revise ${chapter.name} for the ${c} ${board.copy.examNoun.replace(/^GATE /, '')}?`,
+      answer: `Go through the topics in order, then revise the key points${chapter.mindMapHref ? ' on the mind map' : ''}. ${chapter.questionCount > 0 ? `Practise the ${plural(chapter.questionCount, qUnit)} for this chapter` : `Practise ${subject.name} questions`}${papers.length ? ` and finish with ${w.short.toLowerCase()}` : ''}.`,
     },
   ].filter((f): f is { question: string; answer: string } => !!f);
 
@@ -446,7 +500,7 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
     <CbsePageShell
       board={board}
       crumbs={[{ label: subject.name, href: subject.hubHref }, { label: chapter.name }]}
-      eyebrow={`CBSE · ${c} · ${subject.name} · Chapter ${index + 1}`}
+      eyebrow={`${board.eyebrow} · ${subject.name} · Chapter ${index + 1}`}
       title={`${chapter.name} — ${c} ${subject.name}`}
       intro={
         topics.length > 0
@@ -476,7 +530,7 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
               <Target className="h-5 w-5" />
             </span>
             <span className="text-sm">
-              <span className="block font-semibold text-foreground">{chapter.questionCount > 0 ? `Practise ${plural(chapter.questionCount, 'MCQ')}` : `Practise ${subject.name} MCQs`}</span>
+              <span className="block font-semibold text-foreground">{chapter.questionCount > 0 ? `Practise ${plural(chapter.questionCount, qUnit)}` : `Practise ${subject.name} ${q}`}</span>
               <span className="block text-xs text-muted-foreground">With worked solutions</span>
             </span>
           </Link>
@@ -511,7 +565,7 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
                   )}
                   {t.practiceHref && (
                     <Link href={t.practiceHref} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:border-primary/40" aria-label={`Practise ${t.name}`}>
-                      <Target className="h-3.5 w-3.5" /> {t.questions} MCQs
+                      <Target className="h-3.5 w-3.5" /> {t.questions} {q}
                     </Link>
                   )}
                 </div>
@@ -521,6 +575,16 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
           </ol>
         </PageSection>
       )}
+
+      <PyqSection
+        examSlug={slug}
+        examLabel={board.label}
+        chapterName={chapter.name}
+        count={board.hidePyqs ? 0 : chapter.pyqCount}
+        years={chapter.pyqYears}
+        pyqs={pyqs}
+        practiceHref={chapter.pyqPracticeHref}
+      />
 
       {points.length > 0 && (
         <PageSection
@@ -578,12 +642,12 @@ function ChapterPage({ board, data, subject, chapterSlug, map, notes }: { board:
             {
               href: chapter.questionCount > 0 ? chapter.practiceHref : subject.questionCount > 0 ? subject.practiceHref : data.links.practice,
               icon: <Target className="h-5 w-5" />,
-              title: 'Practice MCQs',
+              title: `Practice ${q}`,
               text: chapter.questionCount > 0 ? plural(chapter.questionCount, 'question') : `${subject.name} questions`,
               gradient: 'from-emerald-500 to-teal-600',
             },
             chapter.articleCount > 0 && { href: chapter.notesHref, icon: <BookOpen className="h-5 w-5" />, title: 'Notes', text: plural(chapter.articleCount, 'note'), gradient: 'from-teal-500 to-cyan-600' },
-            papers[0] && { href: samplePapersPath(slug, papers[0].year, papers[0].subjectSlug), icon: <FileStack className="h-5 w-5" />, title: 'Sample paper', text: `${papers[0].subject} ${papers[0].year - 1}–${String(papers[0].year).slice(2)}`, gradient: 'from-sky-500 to-blue-600' },
+            papers[0] && { href: samplePapersPath(slug, papers[0].year, papers[0].subjectSlug), icon: <FileStack className="h-5 w-5" />, title: board.examPattern ? 'Past paper' : 'Sample paper', text: `${papers[0].subject} ${boardPaperPeriod(board, papers[0].year)}`, gradient: 'from-sky-500 to-blue-600' },
             { href: `${cbsePath(slug, 'syllabus')}#syllabus-${subject.slug}`, icon: <ListChecks className="h-5 w-5" />, title: 'Syllabus', text: `${c} ${subject.name}`, gradient: 'from-indigo-500 to-blue-600' },
           ]
             .filter((x): x is { href: string; icon: React.ReactElement; title: string; text: string; gradient: string } => !!x)
@@ -669,12 +733,12 @@ export function subjectHubSubpage(board: CbseBoard, path: string[]): ExamSubpage
         const chapters = subject.chapters.map((ch) => ch.name);
         return cbseMeta(
           subject.hubHref,
-          `${board.label} ${subject.name}: Chapters, Mind Maps & MCQs`,
+          `${board.label} ${subject.name}: Chapters, Mind Maps & ${board.copy.questionNoun === 'MCQs' ? 'MCQs' : 'Questions'}`,
           clip(
-            `${board.label} ${subject.name} ${board.session}: all ${chapters.length} chapters — ${listFormat.format(chapters.slice(0, 4))}${chapters.length > 4 ? ' and more' : ''} — with topics, mind maps, MCQs and sample papers.`,
+            `${board.label} ${subject.name} ${board.session}: all ${chapters.length} chapters — ${listFormat.format(chapters.slice(0, 4))}${chapters.length > 4 ? ' and more' : ''} — with topics, mind maps, practice ${board.copy.questionNoun} and ${boardPaperWords(board).Papers.toLowerCase()}.`,
             160,
           ),
-          { image: ogImage('subject', `${c} ${subject.name}`, `${board.label} · Session ${board.session}`, chapters) },
+          { image: ogImage('subject', `${c} ${subject.name}`, `${board.label} · ${board.sessionLabel}`, chapters) },
         );
       },
       render: async (exam) => {
@@ -696,7 +760,7 @@ export function subjectHubSubpage(board: CbseBoard, path: string[]): ExamSubpage
       const topics = chapter.topics.map((t) => t.name.replace(/\s*\((?:[^)]*)\)$/, ''));
       return cbseMeta(
         chapter.hubHref,
-        `${c} ${subject.name} ${chapter.name}: Topics${chapter.mindMapHref ? ', Mind Map' : ''} & MCQs`,
+        `${c} ${subject.name} ${chapter.name}: Topics${chapter.mindMapHref ? ', Mind Map' : ''} & ${board.copy.questionNoun === 'MCQs' ? 'MCQs' : 'Questions'}`,
         clip(
           `${board.label} ${subject.name} ${chapter.name}: ${topics.length ? `${listFormat.format(topics.slice(0, 4))}${topics.length > 4 ? ' and more' : ''}` : 'every topic'}, key points${chapter.mindMapHref ? ', an interactive mind map' : ''} and practice questions.`,
           160,
@@ -709,14 +773,15 @@ export function subjectHubSubpage(board: CbseBoard, path: string[]): ExamSubpage
       const subject = findSubject(data, segment);
       const chapter = subject?.chapters.find((ch) => ch.slug === chapterSlug);
       if (!subject || !chapter) notFound();
-      const [map, notes] = await Promise.all([
+      const [map, notes, pyqs] = await Promise.all([
         chapter.mindMapHref ? loadChapterMindMap(exam, segment, chapter.slug) : null,
         loadNotes(exam, [
           { scope: 'chapter', nodeId: chapter.id },
           { scope: 'subject', nodeId: subject.id },
         ]),
+        chapter.pyqCount > 0 ? questionRepository.listPublishedPyqs(exam.id, chapter.id) : [],
       ]);
-      return <ChapterPage board={board} data={data} subject={subject} chapterSlug={chapter.slug} map={map} notes={notes} />;
+      return <ChapterPage board={board} data={data} subject={subject} chapterSlug={chapter.slug} map={map} notes={notes} pyqs={pyqs} />;
     },
   };
 }

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { LandingSection, SectionHeader } from '@/components/exam-landing/shared/section-header';
 import type { CbseBoard, RoadmapPhase } from '@/content/exams/cbse/types';
 
-// The board year as phases, with the student's current phase (by today's month) marked.
+// The prep year as phases, with the student's current phase (by today's month) marked.
 export function PrepRoadmap({ board, current, muted = true }: { board: CbseBoard; current: RoadmapPhase; muted?: boolean }) {
   const roadmap = board.roadmap;
   const currentIndex = roadmap.findIndex((p) => p.id === current.id);
@@ -14,7 +14,7 @@ export function PrepRoadmap({ board, current, muted = true }: { board: CbseBoard
         eyebrow="Study plan"
         icon={<MapIcon className="h-3.5 w-3.5" />}
         title={`Your ${board.shortLabel} study plan`}
-        description="What to focus on in each part of the year, from the first chapter to the board exam."
+        description={`What to focus on in each part of the year, from the first chapter to the ${board.copy.examNoun}.`}
       />
 
       <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

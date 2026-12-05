@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowRight, CalendarClock, FileQuestion, FileStack, History, Layers, Network, Sparkles, Target } from 'lucide-react';
 import { Breadcrumbs } from '@/components/exam-landing/shared/breadcrumbs';
 import type { CbseBoard, RoadmapPhase } from '@/content/exams/cbse/types';
-import { cbsePath } from './paths';
+import { boardPaperWords, cbsePath } from './paths';
 import { absoluteUrl } from './seo';
 import { SharePageButton } from './share-page-button';
 
@@ -19,16 +19,17 @@ interface HeroProps {
   notifications: ReactNode;
 }
 
-// The first screen: what the page is (H1 + intro), a live countdown to the board exam, the
+// The first screen: what the page is (H1 + intro), a live countdown to the exam, the
 // two most useful actions and real numbers — with the notification board on the right
 // (straight after the intro on phones). The backdrop is decorative only.
 export function CbseHero({ board, practiceHref, phase, stats, mindMapCount, samplePaperCount, daysToExam, notifications }: HeroProps) {
   const slug = board.examSlug;
+  const papers = boardPaperWords(board).Papers.toLowerCase();
   const chips = [
     { icon: <Layers className="h-4 w-4" />, value: stats.chapters, label: 'chapters' },
     { icon: <FileQuestion className="h-4 w-4" />, value: stats.mcqs, label: 'practice questions' },
     { icon: <Network className="h-4 w-4" />, value: mindMapCount, label: 'mind maps' },
-    { icon: <FileStack className="h-4 w-4" />, value: samplePaperCount, label: 'sample papers' },
+    { icon: <FileStack className="h-4 w-4" />, value: samplePaperCount, label: papers },
     { icon: <History className="h-4 w-4" />, value: stats.pyqs, label: 'previous-year Qs' },
   ].filter((c) => c.value > 0); // never advertise a zero
 
@@ -53,11 +54,11 @@ export function CbseHero({ board, practiceHref, phase, stats, mindMapCount, samp
               <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
-            CBSE · {board.shortLabel} · Session {board.session}
+            {board.eyebrow} · {board.sessionLabel}
           </span>
 
           <h1 className="mt-4 text-[2.15rem] leading-[1.12] font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem]">
-            {board.label} Board Exam{' '}
+            {board.copy.heroTitle}{' '}
             <span className="bg-gradient-to-r from-primary via-violet-500 to-emerald-500 bg-clip-text text-transparent">Preparation</span>
           </h1>
           <p className="text-body-lg mt-4 max-w-xl text-muted-foreground">{board.heroDescription}</p>
@@ -79,7 +80,7 @@ export function CbseHero({ board, practiceHref, phase, stats, mindMapCount, samp
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     {board.boardExam.label}
-                    {board.boardExam.isTentative ? ' (tentative)' : ''} · <span className="font-medium text-primary group-hover:underline">solve a sample paper</span>
+                    {board.boardExam.isTentative ? ' (tentative)' : ''} · <span className="font-medium text-primary group-hover:underline">solve a {boardPaperWords(board).paper}</span>
                   </span>
                 </span>
               </Link>
@@ -113,7 +114,7 @@ export function CbseHero({ board, practiceHref, phase, stats, mindMapCount, samp
                 View syllabus <ArrowRight className="h-4 w-4" />
               </Link>
             )}
-            <SharePageButton title={`${board.label} board exam preparation`} text={`Free ${board.label} syllabus, mind maps, MCQs and sample papers:`} url={absoluteUrl(cbsePath(slug))} />
+            <SharePageButton title={`${board.copy.heroTitle} preparation`} text={`Free ${board.label} syllabus, mind maps, practice ${board.copy.questionNoun} and ${papers}:`} url={absoluteUrl(cbsePath(slug))} />
           </div>
 
           {chips.length > 0 && (

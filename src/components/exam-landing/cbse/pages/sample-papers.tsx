@@ -17,8 +17,11 @@ import { toCardPapers } from '@/components/sample-papers/sample-paper-card';
 import { SamplePaperFaq } from '@/components/sample-papers/sample-paper-faq';
 import { SamplePapersEmpty } from '@/components/sample-papers/sample-papers-empty';
 import { PaperDocumentTabs } from '@/components/sample-papers/paper-document-tabs';
+import { PaperChapters } from '@/components/sample-papers/paper-chapters';
+import { questionRepository } from '@/server/repositories/question.repository';
+import type { PaperQuestionRef } from '@/lib/pyq';
 import { collectionJsonLd, emptyHubMetadata, hubFaqs, hubMetadata, paperFaqs, paperJsonLd, paperMetadata, yearMetadata } from '@/components/sample-papers/seo';
-import { examEvent, periodLabel, samplePapersPath } from '@/lib/sample-papers';
+import { examEvent, paperWords, periodLabel, samplePapersPath } from '@/lib/sample-papers';
 import { SITE_NAME, SITE_URL } from '@/lib/site-config';
 import { formatDate } from '@/lib/utils';
 import { loadSamplePaperExam, parseYearParam } from '@/server/services/sample-papers';
@@ -26,9 +29,9 @@ import type { CbseBoard } from '@/content/exams/cbse/types';
 import { CbseNav } from '../page-shell';
 import { cbsePath, cbseSteps } from '../paths';
 
-// The CBSE sample-paper flow — session → subject → paper — as inner pages of the CBSE
-// landing (/exams/{slug}/sample-papers[/{year}[/{subject}]]). Sample papers exist only for
-// the CBSE boards (see SAMPLE_PAPER_EXAMS in lib/sample-papers.ts).
+// The paper flow — session/year → subject → paper — as inner pages of the board landing
+// (/exams/{slug}/sample-papers[/{year}[/{subject}]]): CBSE sample papers and GATE previous
+// year papers (see SAMPLE_PAPER_EXAMS in lib/sample-papers.ts for the exams and wording).
 
 type Data = NonNullable<Awaited<ReturnType<typeof loadSamplePaperExam>>>;
 
@@ -40,7 +43,7 @@ function Shell({
   ...rest
 }: {
   board: CbseBoard;
-  /** Crumbs after Home › Exams › CBSE Class N. */
+  /** Crumbs after Home › Exams › <exam>. */
   crumbs: Crumb[];
   eyebrow?: string;
   title: string;
@@ -68,7 +71,8 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
   const slug = board.examSlug;
   const { config, papers, latestYear } = data;
   const steps = cbseSteps(board);
-  const crumbs = [{ label: 'Sample Papers' }];
+  const w = paperWords(config);
+  const crumbs = [{ label: w.Papers }];
 
   // Nothing published yet: a helpful page instead of an error (kept out of search via noindex).
   if (latestYear === null) {
@@ -77,18 +81,22 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
         board={board}
         crumbs={crumbs}
         eyebrow={config.eyebrow}
-        title={`${config.label} Sample Papers`}
-        intro={<p>Official {config.label} sample papers and marking schemes, subject by subject, as soon as they are released.</p>}
+        title={`${config.label} ${w.Papers}`}
+        intro={
+          <p>
+            Official {config.label} {w.paper}s and {w.scheme}s, {config.isBoard ? 'subject by subject, as soon as they are released' : 'year by year'}.
+          </p>
+        }
         nextStepsTitle=""
         nextSteps={[]}
       >
-        <SamplePapersEmpty examSlug={slug} examLabel={config.label} />
+        <SamplePapersEmpty examSlug={slug} examLabel={config.label} words={w} />
       </Shell>
     );
   }
 
   const years = summariseYears(papers);
-  const title = `${config.label} Sample Papers ${periodLabel(config, latestYear)} with Marking Scheme`;
+  const title = config.isBoard ? `${config.label} Sample Papers ${periodLabel(config, latestYear)} with Marking Scheme` : `${config.label} ${w.Papers} with ${w.Scheme}s`;
   const { steps: stepper, current } = samplePaperSteps(slug, config);
 
   return (
@@ -98,10 +106,17 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
       eyebrow={config.eyebrow}
       title={title}
       intro={
-        <p>
-          Read the official {config.label} sample papers and marking schemes for every subject. They follow the current syllabus and paper design, so they are the
-          most reliable guide to your {examEvent(config, latestYear)}. Choose a session to begin.
-        </p>
+        config.isBoard ? (
+          <p>
+            Read the official {config.label} sample papers and marking schemes for every subject. They follow the current syllabus and paper design, so they are the
+            most reliable guide to your {examEvent(config, latestYear)}. Choose a session to begin.
+          </p>
+        ) : (
+          <p>
+            Read the official {config.label} question papers of past years, with {w.scheme}s. Solving them under exam conditions is the surest way to learn the pattern,
+            the difficulty and the topics asked most often. Choose a year to begin.
+          </p>
+        )
       }
       nextStepsTitle={`Continue your ${board.shortLabel} preparation`}
       nextSteps={[steps.overview, steps['paper-pattern'], steps.practice, steps['mock-tests']]}
@@ -110,15 +125,17 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
 
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading" className={SECTION_HEADING}>
-          Choose a session
+          Choose a {config.isBoard ? 'session' : 'year'}
         </h2>
-        <p className="text-body-md mt-1.5 text-muted-foreground">Start with the latest paper; earlier sessions are good extra practice on the same chapters.</p>
+        <p className="text-body-md mt-1.5 text-muted-foreground">
+          Start with the latest paper; earlier {config.isBoard ? 'sessions' : 'years'} are good extra practice on the same {config.isBoard ? 'chapters' : 'topics'}.
+        </p>
         <div className="mt-6">
           <YearGrid examSlug={slug} cfg={config} years={years} />
         </div>
       </section>
 
-      <SamplePaperFaq title={`${config.label} sample papers: common questions`} faqs={hubFaqs(config, latestYear)} />
+      <SamplePaperFaq title={`${config.label} ${w.Papers.toLowerCase()}: common questions`} faqs={hubFaqs(config, latestYear)} />
 
       <JsonLd
         data={{
@@ -133,7 +150,7 @@ function HubPage({ board, data }: { board: CbseBoard; data: Data }) {
             itemListElement: years.map((y, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              name: `${config.label} Sample Paper ${periodLabel(config, y.year)}`,
+              name: `${config.label} ${w.Paper} ${periodLabel(config, y.year)}`,
               url: new URL(samplePapersPath(slug, y.year), SITE_URL).toString(),
             })),
           },
@@ -160,25 +177,26 @@ function YearPage({ board, data, year, subjects }: { board: CbseBoard; data: Dat
   const { config, years } = data;
   const papers = data.papers.filter((p) => p.year === year);
   const period = periodLabel(config, year);
-  const title = `${config.label} Sample Paper ${period}: All Subjects`;
+  const w = paperWords(config);
+  const title = `${config.label} ${w.Paper} ${period}: All ${config.isBoard ? 'Subjects' : 'Papers'}`;
   const { steps: stepper, current } = samplePaperSteps(slug, config, year);
   const steps = cbseSteps(board);
 
   return (
     <Shell
       board={board}
-      crumbs={[{ label: 'Sample Papers', href: samplePapersPath(slug) }, { label: period }]}
+      crumbs={[{ label: w.Papers, href: samplePapersPath(slug) }, { label: period }]}
       eyebrow={`${config.eyebrow} · ${examEvent(config, year)}`}
       title={title}
       intro={
         <p>
-          All {papers.length} official {config.label} sample question paper{papers.length === 1 ? '' : 's'} for {period}, each with its marking scheme where one was
-          published. Choose a subject to read its paper.
+          All {papers.length} official {config.label} {config.isBoard ? 'sample question paper' : w.paper}
+          {papers.length === 1 ? '' : 's'} for {period}, each with its {w.scheme} where one was published. Choose a {config.isBoard ? 'subject' : 'paper'} to read it.
         </p>
       }
-      nextStepsTitle="More sample papers"
+      nextStepsTitle={`More ${w.Papers.toLowerCase()}`}
       nextSteps={[
-        { label: `All ${config.label} sample papers`, description: 'Choose a different session', href: samplePapersPath(slug) },
+        { label: `All ${config.label} ${w.Papers.toLowerCase()}`, description: `Choose a different ${config.isBoard ? 'session' : 'year'}`, href: samplePapersPath(slug) },
         steps.overview,
         steps.practice,
       ]}
@@ -189,16 +207,17 @@ function YearPage({ board, data, year, subjects }: { board: CbseBoard; data: Dat
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 id="subjects-heading" className={SECTION_HEADING}>
-              Choose a subject
+              Choose a {config.isBoard ? 'subject' : 'paper'}
             </h2>
             <p className="text-body-md mt-1.5 text-muted-foreground">
-              {papers.length} subject{papers.length === 1 ? '' : 's'} for {period}
+              {papers.length} {config.isBoard ? 'subject' : 'paper'}
+              {papers.length === 1 ? '' : 's'} for {period}
             </p>
           </div>
           {years.length > 1 && <YearNav examSlug={slug} cfg={config} years={years} current={year} />}
         </div>
         <div className="mt-6">
-          <SamplePaperGrid examSlug={slug} papers={toCardPapers(papers)} searchable />
+          <SamplePaperGrid examSlug={slug} papers={toCardPapers(papers)} searchable schemeLabel={w.scheme} />
         </div>
       </section>
 
@@ -231,19 +250,34 @@ function YearPage({ board, data, year, subjects }: { board: CbseBoard; data: Dat
         );
       })()}
 
-      <JsonLd data={collectionJsonLd(samplePapersPath(slug, year), title, `Official ${config.label} sample papers for ${period}`, slug, config, papers)} />
+      <JsonLd data={collectionJsonLd(samplePapersPath(slug, year), title, `Official ${config.label} ${w.paper}s for ${period}`, slug, config, papers)} />
     </Shell>
   );
 }
 
 // ── Step 3: the paper ──────────────────────────────────────────────────────────
 
-function PaperPage({ board, data, paper, subject }: { board: CbseBoard; data: Data; paper: Data['papers'][number]; subject: LandingSubject | null }) {
+function PaperPage({
+  board,
+  data,
+  paper,
+  subject,
+  subjects,
+  questions,
+}: {
+  board: CbseBoard;
+  data: Data;
+  paper: Data['papers'][number];
+  subject: LandingSubject | null;
+  subjects: LandingSubject[];
+  questions: PaperQuestionRef[];
+}) {
   const slug = board.examSlug;
   const { config, papers } = data;
   const period = periodLabel(config, paper.year);
-  const name = `${config.label} ${paper.subject} Sample Paper ${period}`;
-  const description = `Official ${name}${paper.hasMarkingScheme ? ' with marking scheme' : ''}, to read online.`;
+  const w = paperWords(config);
+  const name = `${config.label} ${paper.subject} ${w.Paper} ${period}`;
+  const description = `Official ${name}${paper.hasMarkingScheme ? ` with ${w.scheme}` : ''}, to read online.`;
   const { steps: stepper, current } = samplePaperSteps(slug, config, paper.year, { name: paper.subject, slug: paper.subjectSlug });
   const sameYear = papers.filter((p) => p.year === paper.year && p.id !== paper.id);
   const sameSubject = papers.filter((p) => p.subjectSlug === paper.subjectSlug && p.id !== paper.id);
@@ -251,49 +285,57 @@ function PaperPage({ board, data, paper, subject }: { board: CbseBoard; data: Da
   const facts = [
     { icon: <GraduationCap className="h-4 w-4" />, label: 'Exam', value: config.label },
     { icon: <BookOpen className="h-4 w-4" />, label: 'Subject', value: paper.subject },
-    { icon: <CalendarDays className="h-4 w-4" />, label: 'Session', value: `${period} (${examEvent(config, paper.year)})` },
-    { icon: <FileCheck2 className="h-4 w-4" />, label: 'Marking scheme', value: paper.hasMarkingScheme ? 'Included' : 'Not released' },
+    { icon: <CalendarDays className="h-4 w-4" />, label: config.isBoard ? 'Session' : 'Year', value: config.isBoard ? `${period} (${examEvent(config, paper.year)})` : examEvent(config, paper.year) },
+    { icon: <FileCheck2 className="h-4 w-4" />, label: w.Scheme, value: paper.hasMarkingScheme ? 'Included' : 'Not released' },
   ];
 
   return (
     <Shell
       board={board}
       crumbs={[
-        { label: 'Sample Papers', href: samplePapersPath(slug) },
+        { label: w.Papers, href: samplePapersPath(slug) },
         { label: period, href: samplePapersPath(slug, paper.year) },
         { label: paper.subject },
       ]}
       eyebrow={`${config.eyebrow} · ${period}`}
-      title={`${name}${paper.hasMarkingScheme ? ' with Marking Scheme' : ''}`}
+      title={`${name}${paper.hasMarkingScheme ? ` with ${w.Scheme}` : ''}`}
       intro={
-        <p>
-          The official {config.label} {paper.subject} sample question paper for {period}
-          {paper.hasMarkingScheme ? ', with the marking scheme examiners use' : ''}. Solve it in one sitting, then check every answer against the marking scheme to see
-          exactly where marks are awarded in the {examEvent(config, paper.year)}.
-        </p>
+        config.isBoard ? (
+          <p>
+            The official {config.label} {paper.subject} sample question paper for {period}
+            {paper.hasMarkingScheme ? ', with the marking scheme examiners use' : ''}. Solve it in one sitting, then check every answer against the marking scheme to see
+            exactly where marks are awarded in the {examEvent(config, paper.year)}.
+          </p>
+        ) : (
+          <p>
+            The official {config.label} {paper.subject} question paper from {period}
+            {paper.hasMarkingScheme ? `, with its ${w.scheme}` : ''}. Solve it in one timed sitting, then check every answer and score yourself with the exam&apos;s
+            marking, negative marks included.
+          </p>
+        )
       }
-      nextStepsTitle="More sample papers"
+      nextStepsTitle={`More ${w.Papers.toLowerCase()}`}
       nextSteps={[
         ...sameSubject.slice(0, 3).map((p) => ({
-          label: `${paper.subject} sample paper ${periodLabel(config, p.year)}`,
+          label: `${paper.subject} ${w.paper} ${periodLabel(config, p.year)}`,
           description: `${config.label} · ${examEvent(config, p.year)}`,
           href: samplePapersPath(slug, p.year, p.subjectSlug),
         })),
-        { label: `All ${period} sample papers`, description: `Every ${config.label} subject for ${period}`, href: samplePapersPath(slug, paper.year) },
-        { label: `All ${config.label} sample papers`, description: 'Every subject across all sessions', href: samplePapersPath(slug) },
+        { label: `All ${period} ${w.paper}s`, description: `Every ${config.label} ${config.isBoard ? 'subject' : 'paper'} for ${period}`, href: samplePapersPath(slug, paper.year) },
+        { label: `All ${config.label} ${w.Papers.toLowerCase()}`, description: config.isBoard ? 'Every subject across all sessions' : 'Every paper across all years', href: samplePapersPath(slug) },
         ...(subject ? [{ key: 'syllabus', label: `${board.shortLabel} ${subject.name} chapters`, description: 'Topics, mind maps, MCQs and notes for every chapter', href: subject.hubHref }] : []),
         cbseSteps(board).practice,
       ]}
     >
       <SamplePaperStepper steps={stepper} current={current} />
 
-      <section aria-label={`${paper.subject} sample paper viewer`}>
-        <PaperDocumentTabs paperId={paper.id} title={name} hasMarkingScheme={paper.hasMarkingScheme} />
+      <section aria-label={`${paper.subject} ${w.paper} viewer`}>
+        <PaperDocumentTabs paperId={paper.id} title={name} hasMarkingScheme={paper.hasMarkingScheme} schemeLabel={w.scheme} />
       </section>
 
       <section aria-labelledby="about-heading">
         <h2 id="about-heading" className={SECTION_HEADING}>
-          About this sample paper
+          About this {w.paper}
         </h2>
         <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((f) => (
@@ -309,14 +351,18 @@ function PaperPage({ board, data, paper, subject }: { board: CbseBoard; data: Da
         <p className="text-body-sm mt-3 text-muted-foreground">Last updated {formatDate(paper.updatedAt)}.</p>
       </section>
 
+      <PaperChapters paperName={`the ${paper.year} paper`} questions={questions} subjects={subject ? [subject] : subjects} />
+
       <section aria-labelledby="how-heading">
         <h2 id="how-heading" className={SECTION_HEADING}>
-          How to practise with the {paper.subject} sample paper
+          How to practise with the {paper.subject} {w.paper}
         </h2>
         <ol className="text-body-md mt-4 list-decimal space-y-2 pl-5 text-muted-foreground marker:font-semibold marker:text-primary">
           <li>Read the general instructions and every section first, and plan how much time each one gets.</li>
           <li>Solve the full paper in one sitting within the time limit, on paper, without notes.</li>
-          {paper.hasMarkingScheme && <li>Switch to the Marking scheme tab and mark your own answers point by point.</li>}
+          {paper.hasMarkingScheme && (
+            <li>{config.isBoard ? 'Switch to the Marking scheme tab and mark your own answers point by point.' : 'Switch to the Answer key tab and score your answers, counting negative marks for wrong MCQs.'}</li>
+          )}
           <li>List the chapters where you lost marks, revise them, then practise those chapters before the next paper.</li>
         </ol>
       </section>
@@ -359,15 +405,15 @@ function PaperPage({ board, data, paper, subject }: { board: CbseBoard; data: Da
       {sameYear.length > 0 && (
         <section aria-labelledby="more-heading">
           <h2 id="more-heading" className={SECTION_HEADING}>
-            Other {config.label} sample papers {period}
+            Other {config.label} {w.paper}s {period}
           </h2>
           <div className="mt-5">
-            <SamplePaperGrid examSlug={slug} papers={toCardPapers(sameYear)} />
+            <SamplePaperGrid examSlug={slug} papers={toCardPapers(sameYear)} schemeLabel={w.scheme} />
           </div>
         </section>
       )}
 
-      <SamplePaperFaq title={`${paper.subject} sample paper: common questions`} faqs={paperFaqs(config, paper)} />
+      <SamplePaperFaq title={`${paper.subject} ${w.paper}: common questions`} faqs={paperFaqs(config, paper)} />
       <JsonLd data={paperJsonLd(slug, config, paper, description)} />
     </Shell>
   );
@@ -413,7 +459,8 @@ export function samplePaperSubpage(board: CbseBoard, rest: string[]): ExamSubpag
       // Syllabus subjects, for "revise this subject" links (cached per request).
       const { subjects } = await getCbseHubData(exam, board);
       if (r.kind === 'year') return <YearPage board={board} data={r.data} year={r.year} subjects={subjects} />;
-      return <PaperPage board={board} data={r.data} paper={r.paper} subject={syllabusSubjectFor(subjects, r.paper.subjectSlug)} />;
+      const questions = await questionRepository.listPublishedByPaper(r.paper.id);
+      return <PaperPage board={board} data={r.data} paper={r.paper} subject={syllabusSubjectFor(subjects, r.paper.subjectSlug)} subjects={subjects} questions={questions} />;
     },
   };
 }

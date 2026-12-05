@@ -20,17 +20,17 @@ export function SubjectResources({ board, subjects, examPracticeHref }: { board:
         eyebrow="Subjects"
         icon={<BookOpen className="h-3.5 w-3.5" />}
         title={`Study ${board.shortLabel} subject by subject`}
-        description="Open a chapter's mind map in one tap, or jump to the subject's syllabus, paper pattern, practice and notes."
+        description="Open a chapter's mind map in one tap, or jump to the subject's syllabus, practice, notes and mind maps."
       />
       <ul className="-mx-4 mt-7 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4 [&::-webkit-scrollbar]:hidden">
         {subjects.map((s) => {
           const tone = subjectTone(s.key);
-          const hasPattern = !!(s.key && board.patterns[s.key]);
+          const hasPattern = !!(s.key && board.patterns?.[s.key]);
           const chapters = [...s.chapters].sort((a, b) => Number(!!b.mindMapHref) - Number(!!a.mindMapHref)).slice(0, 4);
           const links = [
             { href: `${cbsePath(slug, 'syllabus')}#syllabus-${s.slug}`, label: 'Syllabus', icon: <ListChecks className="h-3.5 w-3.5" /> },
             hasPattern && { href: `${cbsePath(slug, 'paper-pattern')}#pattern-${s.slug}`, label: 'Paper pattern', icon: <FileText className="h-3.5 w-3.5" /> },
-            { href: s.questionCount > 0 ? s.practiceHref : examPracticeHref, label: s.questionCount > 0 ? `${s.questionCount.toLocaleString('en-IN')} MCQs` : 'MCQs', icon: <Target className="h-3.5 w-3.5" /> },
+            { href: s.questionCount > 0 ? s.practiceHref : examPracticeHref, label: s.questionCount > 0 ? `${s.questionCount.toLocaleString('en-IN')} ${board.copy.questionNoun}` : board.copy.questionNoun === 'MCQs' ? 'MCQs' : 'Practice', icon: <Target className="h-3.5 w-3.5" /> },
             s.articleCount > 0 && { href: s.notesHref, label: 'Notes', icon: <BookOpen className="h-3.5 w-3.5" /> },
             s.mindMapCount > 0 && { href: s.mindMapsHref, label: `${s.mindMapCount} mind map${s.mindMapCount === 1 ? '' : 's'}`, icon: <Network className="h-3.5 w-3.5" /> },
           ].filter((l): l is { href: string; label: string; icon: React.ReactElement } => !!l);

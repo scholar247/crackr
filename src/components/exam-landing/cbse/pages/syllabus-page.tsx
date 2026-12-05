@@ -18,14 +18,14 @@ export function CbseSyllabusPage({ data }: { data: CbseLandingData }) {
     <CbsePageShell
       board={board}
       current="syllabus"
-      eyebrow={`CBSE · ${c} · Session ${board.session}`}
+      eyebrow={`${board.eyebrow} · ${board.sessionLabel}`}
       title={`${board.label} Syllabus ${board.session}`}
       intro={
         <>
           The {c} syllabus for {board.coreSubjects}, subject by subject: {stats.chapters} chapters across {stats.subjects} subjects, with the topics in each
-          chapter. Practise any chapter straight from its row, and see how each subject is examined on the{' '}
+          chapter. Practise any chapter straight from its row, and see how {board.examPattern ? 'the paper is set' : 'each subject is examined'} on the{' '}
           <Link href={cbsePath(board.examSlug, 'paper-pattern')} className="font-medium text-primary hover:underline">
-            {c} paper pattern
+            {c} {board.copy.patternLabel.toLowerCase()}
           </Link>{' '}
           page.
         </>
@@ -57,9 +57,7 @@ export function CbseSyllabusPage({ data }: { data: CbseLandingData }) {
 
       <SyllabusList subjects={subjects} classLabel={c} examPracticeHref={links.practice} />
 
-      <p className="text-body-sm text-muted-foreground">
-        Chapters follow the NCERT textbooks prescribed by CBSE. Always check the official CBSE curriculum for your session for deleted or added topics.
-      </p>
+      <p className="text-body-sm text-muted-foreground">{board.copy.syllabusNote}</p>
 
       {mapped.length > 0 && (
         <JsonLd

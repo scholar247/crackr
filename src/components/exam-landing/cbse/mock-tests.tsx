@@ -17,13 +17,13 @@ function formatDuration(seconds: number | null) {
 }
 
 // Open mocks and practice tests for the exam, or an empty state that offers a custom mock.
-export function MockList({ mocks, signedIn, classLabel }: { mocks: LandingMock[]; signedIn: boolean; classLabel: string }) {
+export function MockList({ mocks, signedIn, classLabel, testStyle = 'board-style' }: { mocks: LandingMock[]; signedIn: boolean; classLabel: string; testStyle?: string }) {
   if (mocks.length === 0) {
     return (
       <EmptyState
         icon={<Wrench className="h-5 w-5" />}
         title={`Build your own ${classLabel} mock`}
-        description="Full-length board-style mocks are coming soon. Meanwhile, build a timed mock from the subjects and chapters you choose."
+        description={`Full-length ${testStyle} mocks are coming soon. Meanwhile, build a timed mock from the subjects and chapters you choose.`}
         action={
           <Button size="sm" className="rounded-full" asChild>
             <Link href={buildMockHref(signedIn)}>{signedIn ? 'Build a mock' : 'Sign in to build a mock'}</Link>

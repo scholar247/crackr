@@ -14,10 +14,10 @@ import { samplePaperDownloadUrl, type SamplePaperDoc } from '@/lib/sample-papers
  * The server checks again: the download route itself requires sign-in and records each
  * download, so this button is only the UI for that rule.
  */
-export function DownloadButton({ paperId, doc }: { paperId: string; doc: SamplePaperDoc }) {
+export function DownloadButton({ paperId, doc, schemeLabel = 'marking scheme' }: { paperId: string; doc: SamplePaperDoc; schemeLabel?: string }) {
   const { status } = useSession();
   const pathname = usePathname();
-  const label = doc === 'scheme' ? 'marking scheme' : 'paper';
+  const label = doc === 'scheme' ? schemeLabel : 'paper';
 
   if (status === 'loading') {
     return (

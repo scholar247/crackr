@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
 import { taxonomyRepository } from '@/server/repositories/taxonomy.repository';
 import { samplePaperRepository } from '@/server/repositories/sample-paper.repository';
-import { isSamplePaperExam, samplePaperExamConfig, samplePapersPath } from '@/lib/sample-papers';
+import { isSamplePaperExam, paperWords, samplePaperExamConfig, samplePapersPath } from '@/lib/sample-papers';
 
 const LINKS_TAG = 'sample-paper-links';
 
@@ -13,7 +13,7 @@ const LINKS_TAG = 'sample-paper-links';
  * error. Memoised per request so generateMetadata and the page share one query.
  */
 export const loadSamplePaperExam = cache(async (slug: string) => {
-  // Only the CBSE boards have sample papers.
+  // Only the exams in SAMPLE_PAPER_EXAMS (CBSE boards, GATE papers) have papers.
   if (!isSamplePaperExam(slug)) return null;
   const exam = await taxonomyRepository.findExamBySlug(slug);
   if (!exam || exam.status !== 'ACTIVE') return null;
@@ -36,7 +36,7 @@ export const getSamplePaperLinks = unstable_cache(
       .map((e) => ({ cfg: samplePaperExamConfig(e), slug: e.slug }))
       .sort((a, b) => Number(b.cfg.isBoard) - Number(a.cfg.isBoard) || a.cfg.label.localeCompare(b.cfg.label))
       .slice(0, 6)
-      .map(({ cfg, slug }) => ({ label: `${cfg.label} Sample Papers`, href: samplePapersPath(slug) }));
+      .map(({ cfg, slug }) => ({ label: `${cfg.label} ${paperWords(cfg).Papers}`, href: samplePapersPath(slug) }));
   },
   ['sample-paper-links-v2'],
   { tags: [LINKS_TAG], revalidate: 3600 },

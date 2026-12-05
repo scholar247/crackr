@@ -60,7 +60,7 @@ export function CbseLanding({ data }: { data: CbseLandingData }) {
           <NotificationBoard
             notices={notices}
             title={`${board.label} notifications`}
-            emptyText={`New ${board.label} circulars, date sheets and results will appear here as soon as CBSE releases them.`}
+            emptyText={board.copy.noticesEmpty}
           />
         }
       />
@@ -105,12 +105,12 @@ export function CbseLanding({ data }: { data: CbseLandingData }) {
 
       <PrepRoadmap board={board} current={phase} muted={false} />
       <FaqSection title={`${board.label}: common questions`} faqs={board.faqs} />
-      <FinalCta practiceHref={links.practice} syllabusHref={cbsePath(slug, 'syllabus')} />
+      <FinalCta practiceHref={links.practice} syllabusHref={cbsePath(slug, 'syllabus')} line={board.copy.ctaLine} />
 
       <JsonLd
         data={collectionPageJsonLd({
           path: cbsePath(slug),
-          name: `${board.label} Board Exam Preparation`,
+          name: `${board.copy.heroTitle} Preparation`,
           description: board.heroDescription,
           items: (['syllabus', 'paper-pattern', 'practice', 'mind-maps', 'notes', 'mock-tests', 'sample-papers'] as const).map((k) => ({
             name: steps[k].label,

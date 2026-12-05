@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { taxonomyRepository } from '@/server/repositories/taxonomy.repository';
+import { boardForSlug } from '@/content/exams/boards';
 import { PracticeBrowser } from './practice-browser';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ export default async function PracticeQuestionsPage({ params }: { params: Promis
       examId={exam.id}
       examName={exam.name}
       examSlug={exam.slug}
+      // Short exam label for PYQ sources ("GATE CSE 2025 · Q.34"); the DB name otherwise.
+      examLabel={boardForSlug(exam.slug)?.label ?? exam.name}
       syllabus={syllabus}
       loggedIn={!!session?.user}
     />
