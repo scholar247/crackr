@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "tsx scripts/run-migrations.ts",
@@ -27,6 +28,11 @@
     "seed:cuet-ug": "tsx --env-file=.env.development scripts/seed/exams/cuet-ug.ts",
     "seed:cbse-12": "tsx --env-file=.env.development scripts/seed/exams/cbse-class-12.ts",
     "seed:cbse-10": "tsx --env-file=.env.development scripts/seed/exams/cbse-class-10.ts",
+    "seed:cbse-10-mind-maps": "tsx --env-file=.env.development scripts/seed/content/cbse-class-10-mind-maps.ts",
+    "seed:cbse-mind-maps": "tsx --env-file=.env.development scripts/seed/content/cbse-detailed-mind-maps.ts",
+    "seed:cbse-10-practice": "tsx --env-file=.env.development scripts/seed/content/cbse-10-practice.ts",
+    "seed:cbse-notifications": "tsx --env-file=.env.development scripts/seed/content/cbse-notifications.ts",
+    "seed:gate-test": "tsx --env-file=.env.development scripts/seed/content/gate-test-data.ts",
     "seed:questions-demo": "tsx --env-file=.env.development scripts/seed/questions/nimcet-set-theory.ts"
   },
   "dependencies": {
@@ -74,6 +80,7 @@
     "@tiptap/react": "^3.29.2",
     "@tiptap/starter-kit": "^3.29.2",
     "@tiptap/suggestion": "^3.29.2",
+    "better-sqlite3": "^12.11.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -108,6 +115,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/katex": "^0.16.8",
     "@types/node": "^20",
     "@types/react": "^19",

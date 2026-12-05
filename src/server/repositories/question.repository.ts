@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client';
-import { questions, contentNodeMap, contentExamMap, curriculumNodes, exams, users } from '@/server/db/schema';
+import { questions, contentNodeMap, contentExamMap, curriculumNodes, exams, users, samplePapers } from '@/server/db/schema';
 import type { QuestionOption } from '@/server/db/schema/content';
 import { CONTENT_STATUSES } from '@/server/db/schema/content';
 import { taxonomyRepository } from './taxonomy.repository';
@@ -9,6 +9,47 @@ import { taxonomyRepository } from './taxonomy.repository';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 type ContentStatus = (typeof CONTENT_STATUSES)[number];
+
+/** Where a previous-year question was asked; null clears it (on update). */
+export type QuestionSource = { year: number; paperId?: string | null; questionNo?: number | null } | null;
+
+/** The source columns for a write: all three set together, or all cleared. */
+function sourceColumns(source: QuestionSource) {
+  return { sourceYear: source?.year ?? null, sourcePaperId: source?.paperId ?? null, sourceQuestionNo: source?.questionNo ?? null };
+}
+
+/**
+ * Whether a question is a previous-year question: it has a source year, or (rows from before
+ * the source columns existed) the free-form "pyq" tag. The one definition every PYQ count and
+ * filter uses.
+ */
+export function isPyq() {
+  return sql`(${questions.sourceYear} is not null or json_contains(${questions.tags}, '"pyq"'))`;
+}
+
+const isPublic = () => and(eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC'));
+
+/** Questions mapped to an exam (subquery for `inArray(questions.id, …)`). */
+function inExam(examId: string) {
+  return inArray(
+    questions.id,
+    db
+      .select({ id: contentExamMap.contentId })
+      .from(contentExamMap)
+      .where(and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.examId, examId))),
+  );
+}
+
+/** Questions tagged at or below a node (tags include ancestors). */
+function underNode(nodeId: string) {
+  return inArray(
+    questions.id,
+    db
+      .select({ id: contentNodeMap.contentId })
+      .from(contentNodeMap)
+      .where(and(eq(contentNodeMap.contentType, 'QUESTION'), eq(contentNodeMap.nodeId, nodeId))),
+  );
+}
 
 export interface QuestionInput {
   stem: string;
@@ -19,6 +60,7 @@ export interface QuestionInput {
   nodeId?: string;
   examIds: string[];
   status?: ContentStatus;
+  source?: QuestionSource;
 }
 
 export interface ListQuestionsFilters {
@@ -123,6 +165,7 @@ async function create(input: QuestionInput, authorId: string | null) {
       explanation: input.explanation,
       difficulty: input.difficulty,
       tags: input.tags,
+      ...sourceColumns(input.source ?? null),
       // status stays DRAFT (schema default) until explicitly published; visibility is
       // set PUBLIC up front so status is the only gate the admin UI needs to think about.
       visibility: 'PUBLIC',
@@ -146,6 +189,7 @@ export interface BulkQuestionInput {
   nodeIds?: string[];
   examIds: string[];
   status?: (typeof CONTENT_STATUSES)[number];
+  source?: QuestionSource;
 }
 
 // Sequential, not Promise.all — mirrors the blog bulk-create route's reasoning: each
@@ -162,6 +206,7 @@ async function bulkCreate(inputs: BulkQuestionInput[], authorId: string | null) 
         explanation: input.explanation,
         difficulty: input.difficulty,
         tags: input.tags,
+        ...sourceColumns(input.source ?? null),
         status: input.status ?? 'DRAFT',
         visibility: 'PUBLIC',
         authorId: authorId ?? undefined,
@@ -184,6 +229,7 @@ async function update(id: number, input: Partial<QuestionInput>, editorId: strin
     if (input.difficulty !== undefined) patch.difficulty = input.difficulty;
     if (input.tags !== undefined) patch.tags = input.tags;
     if (input.status !== undefined) patch.status = input.status;
+    if (input.source !== undefined) Object.assign(patch, sourceColumns(input.source));
     await tx.update(questions).set(patch).where(eq(questions.id, id));
 
     if (input.nodeId !== undefined) await setNodeTag(tx, id, input.nodeId);
@@ -219,9 +265,14 @@ async function findById(id: number) {
     .innerJoin(exams, eq(contentExamMap.examId, exams.id))
     .where(and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.contentId, id)));
 
+  const paper = question.sourcePaperId
+    ? (await db.select({ id: samplePapers.id, year: samplePapers.year, subject: samplePapers.subject }).from(samplePapers).where(eq(samplePapers.id, question.sourcePaperId)).limit(1))[0] ?? null
+    : null;
+
   return {
     ...question,
     author,
+    sourcePaper: paper,
     // Kept singular for the existing single-node admin edit form (question-form.tsx),
     // which only ever reads the first one. primaryNodes (plural) is the full list —
     // bulkCreate can tag more than one node PRIMARY, which the singular field alone
@@ -288,6 +339,8 @@ export interface ListPublishedFilters {
   nodeId?: string;
   difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
   sort?: PublishedSort;
+  /** Previous-year questions only. */
+  pyqOnly?: boolean;
 }
 
 // Difficulty is a MySQL enum in declaration order (EASY, MEDIUM, HARD, EXPERT) — that's
@@ -305,29 +358,9 @@ const DIFFICULTY_RANK = sql`case ${questions.difficulty}
 async function listPublished(filters: ListPublishedFilters = {}) {
   const conditions = [eq(questions.status, 'PUBLISHED'), eq(questions.visibility, 'PUBLIC')];
   if (filters.difficulty) conditions.push(eq(questions.difficulty, filters.difficulty));
-
-  if (filters.examId) {
-    conditions.push(
-      inArray(
-        questions.id,
-        db
-          .select({ id: contentExamMap.contentId })
-          .from(contentExamMap)
-          .where(and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.examId, filters.examId)))
-      )
-    );
-  }
-  if (filters.nodeId) {
-    conditions.push(
-      inArray(
-        questions.id,
-        db
-          .select({ id: contentNodeMap.contentId })
-          .from(contentNodeMap)
-          .where(and(eq(contentNodeMap.contentType, 'QUESTION'), eq(contentNodeMap.nodeId, filters.nodeId)))
-      )
-    );
-  }
+  if (filters.examId) conditions.push(inExam(filters.examId));
+  if (filters.nodeId) conditions.push(underNode(filters.nodeId));
+  if (filters.pyqOnly) conditions.push(isPyq());
 
   const orderBy =
     filters.sort === 'oldest'
@@ -338,7 +371,15 @@ async function listPublished(filters: ListPublishedFilters = {}) {
           ? sql`${DIFFICULTY_RANK} desc`
           : desc(questions.createdAt);
 
-  return db.select().from(questions).where(and(...conditions)).orderBy(orderBy).limit(200);
+  // With the paper's name, so the practice browser can show "GATE CSE 2025 (CS Set 2) · Q.12".
+  const rows = await db
+    .select({ question: questions, paperSubject: samplePapers.subject })
+    .from(questions)
+    .leftJoin(samplePapers, eq(samplePapers.id, questions.sourcePaperId))
+    .where(and(...conditions))
+    .orderBy(orderBy)
+    .limit(200);
+  return rows.map((r) => ({ ...r.question, sourcePaperSubject: r.paperSubject }));
 }
 
 async function setPublishStatus(id: number, publish: boolean, editorId: string | null = null) {
@@ -380,7 +421,8 @@ async function findRandomPublishedByNodes(nodeIds: string[]) {
 // includes everything tagged beneath it, since setNodeTag propagates to ancestors). Use this
 // rather than listPublished(...).length, which is capped at 200 rows. Pass examId to count
 // only that exam's questions — the same examId + nodeId filter the practice browser applies.
-async function countPublishedByNodes(nodeIds: string[], examId?: string): Promise<Map<string, number>> {
+/** Published public questions per node (tags include ancestors, so counts roll up). `pyqOnly` counts previous-year questions (see isPyq). */
+async function countPublishedByNodes(nodeIds: string[], examId?: string, opts: { pyqOnly?: boolean } = {}): Promise<Map<string, number>> {
   if (nodeIds.length === 0) return new Map();
   const rows = await db
     .select({ nodeId: contentNodeMap.nodeId, n: sql<number>`count(distinct ${questions.id})` })
@@ -392,19 +434,81 @@ async function countPublishedByNodes(nodeIds: string[], examId?: string): Promis
         inArray(contentNodeMap.nodeId, nodeIds),
         eq(questions.status, 'PUBLISHED'),
         eq(questions.visibility, 'PUBLIC'),
-        examId
-          ? inArray(
-              questions.id,
-              db
-                .select({ id: contentExamMap.contentId })
-                .from(contentExamMap)
-                .where(and(eq(contentExamMap.contentType, 'QUESTION'), eq(contentExamMap.examId, examId))),
-            )
-          : undefined,
+        opts.pyqOnly ? isPyq() : undefined,
+        examId ? inExam(examId) : undefined,
       ),
     )
     .groupBy(contentNodeMap.nodeId);
   return new Map(rows.map((r) => [r.nodeId, Number(r.n)]));
+}
+
+/**
+ * For each node, the years its published PYQs were asked in (one entry per question, so a
+ * year asked twice appears twice — callers count with yearCounts). Questions tagged only
+ * "pyq", without a source year, aren't included: they have no year to show.
+ */
+async function pyqYearsByNodes(nodeIds: string[], examId: string): Promise<Map<string, number[]>> {
+  if (nodeIds.length === 0) return new Map();
+  const rows = await db
+    .selectDistinct({ nodeId: contentNodeMap.nodeId, id: questions.id, year: questions.sourceYear })
+    .from(contentNodeMap)
+    .innerJoin(questions, eq(questions.id, contentNodeMap.contentId))
+    .where(and(eq(contentNodeMap.contentType, 'QUESTION'), inArray(contentNodeMap.nodeId, nodeIds), isPublic(), sql`${questions.sourceYear} is not null`, inExam(examId)));
+  const out = new Map<string, number[]>();
+  for (const r of rows) out.set(r.nodeId, [...(out.get(r.nodeId) ?? []), r.year!]);
+  return out;
+}
+
+export interface PublishedPyq {
+  id: number;
+  stem: string;
+  difficulty: string;
+  year: number | null;
+  questionNo: number | null;
+  paperId: string | null;
+  paperSubject: string | null;
+  /** Set only when the paper is published (so a link to it won't 404). */
+  paperSubjectSlug: string | null;
+}
+
+/** A node's published PYQs for an exam, newest year first (then by question number). */
+async function listPublishedPyqs(examId: string, nodeId: string, limit = 50): Promise<PublishedPyq[]> {
+  return db
+    .select({
+      id: questions.id,
+      stem: questions.stem,
+      difficulty: questions.difficulty,
+      year: questions.sourceYear,
+      questionNo: questions.sourceQuestionNo,
+      paperId: questions.sourcePaperId,
+      paperSubject: samplePapers.subject,
+      paperSubjectSlug: sql<string | null>`case when ${samplePapers.isPublished} then ${samplePapers.subjectSlug} end`,
+    })
+    .from(questions)
+    .leftJoin(samplePapers, eq(samplePapers.id, questions.sourcePaperId))
+    .where(and(isPublic(), isPyq(), inExam(examId), underNode(nodeId)))
+    .orderBy(sql`${questions.sourceYear} is null`, desc(questions.sourceYear), asc(questions.sourceQuestionNo), asc(questions.id))
+    .limit(limit);
+}
+
+/**
+ * The published questions taken from one paper, with every curriculum node each is tagged
+ * to (exact and ancestors) — enough for the paper page to group them chapter by chapter.
+ */
+async function listPublishedByPaper(paperId: string): Promise<{ id: number; questionNo: number | null; nodeIds: string[] }[]> {
+  const rows = await db
+    .select({ id: questions.id, questionNo: questions.sourceQuestionNo, nodeId: contentNodeMap.nodeId })
+    .from(questions)
+    .leftJoin(contentNodeMap, and(eq(contentNodeMap.contentType, 'QUESTION'), eq(contentNodeMap.contentId, questions.id)))
+    .where(and(isPublic(), eq(questions.sourcePaperId, paperId)))
+    .orderBy(asc(questions.sourceQuestionNo), asc(questions.id));
+  const byId = new Map<number, { id: number; questionNo: number | null; nodeIds: string[] }>();
+  for (const r of rows) {
+    const q = byId.get(r.id) ?? { id: r.id, questionNo: r.questionNo, nodeIds: [] };
+    if (r.nodeId) q.nodeIds.push(r.nodeId);
+    byId.set(r.id, q);
+  }
+  return [...byId.values()];
 }
 
 export const questionRepository = {
@@ -418,4 +522,7 @@ export const questionRepository = {
   setStatusMany,
   findRandomPublishedByNodes,
   countPublishedByNodes,
+  pyqYearsByNodes,
+  listPublishedPyqs,
+  listPublishedByPaper,
 };

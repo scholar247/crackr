@@ -1,6 +1,7 @@
 import { questionRepository } from '@/server/repositories/question.repository';
 import { taxonomyRepository } from '@/server/repositories/taxonomy.repository';
 import { apiSuccess } from '@/lib/utils';
+import { PYQ_PARAM } from '@/lib/pyq';
 
 // No auth — same convention as /api/v1/public/exams: PUBLISHED + PUBLIC content is safe
 // to serve to anyone. Powers the practice browser, which itself sits behind login (proxy.ts
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
     nodeId,
     difficulty: difficulty ?? undefined,
     sort: sort ?? undefined,
+    pyqOnly: searchParams.get(PYQ_PARAM) === '1',
   });
   return apiSuccess(rows);
 }

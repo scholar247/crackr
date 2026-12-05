@@ -1,7 +1,8 @@
-import { mysqlTable, mysqlEnum, varchar, text, json, bigint, boolean, timestamp, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, mysqlEnum, varchar, text, json, bigint, boolean, timestamp, uniqueIndex, smallint, index } from 'drizzle-orm/mysql-core';
 import { randomUUID } from 'crypto';
 import { users } from './identity';
 import { curriculumNodes, exams } from './taxonomy';
+import { samplePapers } from './sample-paper';
 
 // Shared across every content-bearing entity — this is the mechanism for "public vs
 // private content": public routes only ever query status=PUBLISHED AND visibility=PUBLIC.
@@ -26,27 +27,38 @@ export interface QuestionOption {
 // id is a numeric auto-increment (not UUID) — content rows are internal, never used as an
 // opaque public identifier the way a program/exam/user id might be, so a short numeric id
 // is both simpler to work with and enough.
-export const questions = mysqlTable('questions', {
-  id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
-  questionType: mysqlEnum('question_type', ['MCQ']).notNull().default('MCQ'),
-  stem: text('stem').notNull(),
-  optionsJson: json('options_json').$type<QuestionOption[]>().notNull(),
-  explanation: text('explanation'),
-  difficulty: mysqlEnum('difficulty', ['EASY', 'MEDIUM', 'HARD', 'EXPERT']).notNull().default('MEDIUM'),
-  language: varchar('language', { length: 10 }).notNull().default('en'),
-  // Freeform labels (e.g. "2024 Pattern") — separate from the structured curriculum
-  // node tagging in content_node_map, which is what drives syllabus-scoped queries.
-  tags: json('tags').$type<string[]>(),
-  status: mysqlEnum('status', CONTENT_STATUSES).notNull().default('DRAFT'),
-  visibility: mysqlEnum('visibility', CONTENT_VISIBILITIES).notNull().default('PRIVATE'),
-  authorId: varchar('author_id', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
-  // Who made the most recent write, distinct from authorId (who created it). Nullable for
-  // the same reason authorId is: rows created before this column existed, or written via
-  // the service-key/seed-script identity which has no backing users row.
-  updatedBy: varchar('updated_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-});
+export const questions = mysqlTable(
+  'questions',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
+    questionType: mysqlEnum('question_type', ['MCQ']).notNull().default('MCQ'),
+    stem: text('stem').notNull(),
+    optionsJson: json('options_json').$type<QuestionOption[]>().notNull(),
+    explanation: text('explanation'),
+    difficulty: mysqlEnum('difficulty', ['EASY', 'MEDIUM', 'HARD', 'EXPERT']).notNull().default('MEDIUM'),
+    language: varchar('language', { length: 10 }).notNull().default('en'),
+    // Freeform labels (e.g. "2024 Pattern") — separate from the structured curriculum
+    // node tagging in content_node_map, which is what drives syllabus-scoped queries.
+    tags: json('tags').$type<string[]>(),
+    status: mysqlEnum('status', CONTENT_STATUSES).notNull().default('DRAFT'),
+    visibility: mysqlEnum('visibility', CONTENT_VISIBILITIES).notNull().default('PRIVATE'),
+    authorId: varchar('author_id', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
+    // Who made the most recent write, distinct from authorId (who created it). Nullable for
+    // the same reason authorId is: rows created before this column existed, or written via
+    // the service-key/seed-script identity which has no backing users row.
+    updatedBy: varchar('updated_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
+    // Previous-year question (PYQ) provenance: where the question was actually asked. A
+    // question with a sourceYear is a PYQ (rows from before these columns carry a "pyq" tag
+    // instead — see isPyq in question.repository.ts). The paper is optional: a PYQ can be
+    // recorded before its PDF is uploaded, and deleting the paper keeps the year and number.
+    sourceYear: smallint('source_year'),
+    sourcePaperId: varchar('source_paper_id', { length: 36 }).references(() => samplePapers.id, { onDelete: 'set null' }),
+    sourceQuestionNo: smallint('source_question_no'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('questions_source_year_idx').on(table.sourceYear)],
+);
 
 // Standalone article — this is the table backing the kept blog editor/renderer. Same
 // numeric-id reasoning as questions above.

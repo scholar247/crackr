@@ -3,6 +3,7 @@ import { questionRepository } from '@/server/repositories/question.repository';
 import { taxonomyRepository } from '@/server/repositories/taxonomy.repository';
 import { BulkCreateQuestionSchema } from '@/schemas/question.schema';
 import { apiError, apiSuccess } from '@/lib/utils';
+import { checkPyqSource } from '@/server/services/pyq';
 
 export async function POST(req: Request) {
   const { session, error, isServiceKey } = await requireAuth('TEACHER');
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
     if (item.nodeIds?.some((id) => !validNodeIds.has(id))) {
       return apiError(`Invalid node id in item "${item.stem.slice(0, 40)}…"`, 400);
     }
+    const sourceError = await checkPyqSource(item.source, item.examIds);
+    if (sourceError) return apiError(`${sourceError} (item "${item.stem.slice(0, 40)}…")`, 400);
   }
 
   const authorId = isServiceKey ? null : session!.user.id;

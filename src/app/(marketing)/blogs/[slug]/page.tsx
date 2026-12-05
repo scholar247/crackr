@@ -8,6 +8,8 @@ import { ReadingProgressBar } from '@/components/blog/reading-progress-bar';
 import { ShareControls } from '@/components/blog/share-controls';
 import { TableOfContentsDesktop, TableOfContentsMobile } from '@/components/blog/table-of-contents';
 import { ConceptCheckCard } from '@/components/blog/concept-check-card';
+import { CbseContextCard } from '@/components/exam-landing/cbse/context-card';
+import { findCbseContext } from '@/server/services/exam-landing/cbse-links';
 import { SuggestedArticles } from '@/components/blog/suggested-articles';
 import { BackToTopButton } from '@/components/blog/back-to-top-button';
 import { extractHeadings } from '@/lib/toc';
@@ -63,9 +65,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
   // means neither section has anything to match against, so both are skipped rather than
   // shown empty.
   const nodeIds = await articleRepository.findNodeIdsForArticle(article.id);
-  const [conceptQuestion, suggested] = await Promise.all([
+  const [conceptQuestion, suggested, cbseContext] = await Promise.all([
     nodeIds.length > 0 ? questionRepository.findRandomPublishedByNodes(nodeIds) : Promise.resolve(null),
     nodeIds.length > 0 ? articleRepository.findRelatedPublished(nodeIds, article.id, 4) : Promise.resolve([]),
+    // A CBSE note links back to its chapter, mind map and practice.
+    nodeIds.length > 0 ? findCbseContext([...nodeIds].sort().join(',')) : Promise.resolve(null),
   ]);
 
   return (
@@ -101,6 +105,12 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
           updatedAt={article.updatedAt.toISOString()}
         />
       </div>
+
+      {cbseContext && (
+        <div className="mt-6">
+          <CbseContextCard context={cbseContext} />
+        </div>
+      )}
 
       <div className="mt-8 lg:hidden">
         <TableOfContentsMobile headings={headings} />
